@@ -396,6 +396,9 @@ export class WofPricingMatrix extends Component {
         } else {
             if (this.isArea(line)) {
                 comm.source = "independent";
+                if (comm.distribution === "by_part") {
+                    comm.distribution = "equal";
+                }
             }
             const prev = comm.policy === "by_size" ? "by_size" : "fixed";
             if (value === "by_size" && prev !== "by_size") {
@@ -442,8 +445,34 @@ export class WofPricingMatrix extends Component {
         line.commission.source = source;
         if (source === "from_parts" && line.commission.distribution === "equal") {
             line.commission.distribution = "by_part";
+        } else if (source !== "from_parts" && line.commission.distribution === "by_part") {
+            // An area with its own commission splits it between all its technicians.
+            line.commission.distribution = "equal";
         }
         this.markDirty();
+    }
+
+    // Parts' own split is used only when the area splits «كل جزء حسب تهيئته».
+    partSplitUsed(line) {
+        return this.fromParts(line) && line.commission.distribution === "by_part";
+    }
+
+    resetPartsSplit(line) {
+        let changed = false;
+        for (const tpl of line.templates) {
+            for (const child of tpl.parts) {
+                const target = child.standalone ? "part" : "equal";
+                if (child.commission.distribution !== target) {
+                    child.commission.distribution = target;
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            this.markDirty();
+        }
+        this.notification.add(changed ? _t("أُرجع توزيع كل الأجزاء إلى «حسب تهيئة الجزء». احفظ لتثبيته.")
+            : _t("كل الأجزاء على «حسب تهيئة الجزء» مسبقًا."), { type: changed ? "success" : "info" });
     }
 
     // The part sold alone in this film (live: unsaved edits are taken into account).
@@ -551,7 +580,7 @@ export class WofPricingMatrix extends Component {
         if (child) {
             return child.standalone ? [["part", _t("حسب تهيئة الجزء")], ...base] : base;
         }
-        return this.isArea(line) ? [...base, ["by_part", _t("كل جزء حسب تهيئته")]] : base;
+        return this.fromParts(line) ? [...base, ["by_part", _t("كل جزء حسب تهيئته")]] : base;
     }
 
     distributionHint(line, child, value) {

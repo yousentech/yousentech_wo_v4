@@ -146,6 +146,48 @@ class TestPricingMatrix(TransactionCase):
         self.assertFalse(self.film.film_part_line_ids.filtered(lambda l: l.car_part_id in (self.side_a | self.side_b)))
         self.assertTrue(self.film._wof_readiness()['lines'][self.area_line.id]['commission'])
 
+    def test_independent_area_splits_at_area_level(self):
+        """«كل جزء حسب تهيئته» exists only with «من الأجزاء»; an independent area splits
+        its own commission equally or by ratio, whatever the templates."""
+        snap = self.film.wof_matrix_load()
+        area = self._line(snap, self.area_line)
+        area['commission'].update({'source': 'independent', 'policy': 'fixed', 'general': 40,
+                                   'distribution': 'by_part'})
+        self.film.wof_matrix_save({'lines': [area]})
+        self.assertEqual(self.area_line.service_commission_source, 'independent')
+        self.assertEqual(self.area_line.technician_commission_distribution, 'equal')
+        area['commission']['distribution'] = 'by_technician_ratio'
+        self.film.wof_matrix_save({'lines': [area]})
+        self.assertEqual(self.area_line.technician_commission_distribution, 'by_technician_ratio')
+        # «من الأجزاء» accepts it; going back to independent drops it again.
+        snap = self.film.wof_matrix_load()
+        area = self._line(snap, self.area_line)
+        area['commission'].update({'source': 'from_parts', 'distribution': 'by_part'})
+        self.film.wof_matrix_save({'lines': [area]})
+        self.assertEqual(self.area_line.technician_commission_distribution, 'by_part')
+        area['commission'].update({'source': 'independent', 'general': 40})
+        self.film.wof_matrix_save({'lines': [area]})
+        self.assertEqual(self.area_line.technician_commission_distribution, 'equal')
+
+    def test_parts_split_kept_when_area_split_changes(self):
+        """A part's own split inside the area survives switching the area split back and forth."""
+        snap = self.film.wof_matrix_load()
+        area, side_a = self._area_part(snap, self.side_a)
+        area['commission'].update({'source': 'from_parts', 'distribution': 'by_part'})
+        side_a['commission'].update({'method': 'fixed', 'general': 10, 'distribution': 'by_technician_ratio'})
+        _area, side_b = self._area_part(snap, self.side_b)
+        side_b['commission'].update({'method': 'fixed', 'general': 5})
+        self.film.wof_matrix_save({'lines': [area]})
+        template = self.area.default_template_id
+        self.assertEqual(self.film._wof_area_part_rule(self.area_line, template, self.side_a), 'by_technician_ratio')
+        snap = self.film.wof_matrix_load()
+        area = self._line(snap, self.area_line)
+        area['commission']['distribution'] = 'equal'
+        self.film.wof_matrix_save({'lines': [area]})
+        area['commission']['distribution'] = 'by_part'
+        self.film.wof_matrix_save({'lines': [area]})
+        self.assertEqual(self.film._wof_area_part_rule(self.area_line, template, self.side_a), 'by_technician_ratio')
+
     def _sell_alone(self, part, commission):
         """Sell ``part`` alone in the film with ``commission`` (matrix snapshot dict update)."""
         line = self.env['wof.film.parts.lines'].create({'header_id': self.film.id, 'car_part_id': part.id, 'sequence': 5})

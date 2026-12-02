@@ -356,17 +356,24 @@
                                     </section>
                                 </t>
                             </t>
-                            <section class="wof_pm_sect">
+                            <section t-if="sel.child and !partSplitUsed(sel.line)" class="wof_pm_sect">
+                                <div class="wof_pm_sect_head"><h3>توزيع عمولة هذا الجزء</h3></div>
+                                <p class="wof_pm_note mb-0"><i class="fa fa-info-circle" aria-hidden="true"/> التوزيع يتم على مستوى المنطقة: <strong><t t-esc="sel.line.commission.distribution === 'by_technician_ratio' ? 'حسب نسبة الفني' : 'بالتساوي'"/></strong> على كل فنيي «<t t-esc="sel.line.name"/>». توزيع الأجزاء يُستخدم فقط إذا كان توزيع المنطقة «كل جزء حسب تهيئته».</p>
+                            </section>
+                            <section t-else="" class="wof_pm_sect">
                                 <div class="wof_pm_sect_head">
                                     <h3 t-if="sel.child">توزيع عمولة هذا الجزء</h3>
                                     <h3 t-else="">التوزيع بين الفنيين</h3>
-                                    <p t-if="sel.child">يُستخدم إذا كان توزيع المنطقة «كل جزء حسب تهيئته»</p>
+                                    <p t-if="sel.child">داخل هذه المنطقة فقط</p>
                                     <p t-else="">كيف تُقسم العمولة إذا اشترك أكثر من فني</p>
                                 </div>
                                 <div class="wof_pm_seg is-full is-stack" role="radiogroup" aria-label="التوزيع بين الفنيين">
                                     <button t-foreach="distributionOptions(sel.line, sel.child)" t-as="opt" t-key="opt[0]" type="button" role="radio" t-att-aria-checked="comm.distribution === opt[0] ? 'true' : 'false'" t-attf-class="{{ comm.distribution === opt[0] ? 'is-on' : '' }}" t-on-click="() => this.setDistribution(comm, opt[0])" t-esc="opt[1]"/>
                                 </div>
                                 <p class="wof_pm_note mt-2 mb-0"><i class="fa fa-lightbulb-o" aria-hidden="true"/> <t t-esc="distributionHint(sel.line, sel.child, comm.distribution)"/></p>
+                                <button t-if="!sel.child and partSplitUsed(sel.line)" type="button" class="btn btn-light btn-sm mt-2 w-100" t-on-click="() => this.resetPartsSplit(sel.line)">
+                                    <i class="fa fa-undo me-1" aria-hidden="true"/> إرجاع كل الأجزاء إلى «حسب تهيئة الجزء»
+                                </button>
                             </section>
                         </t>
                     </div>

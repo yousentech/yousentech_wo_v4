@@ -315,9 +315,11 @@ class WofFilmMatrix(models.Model):
         if is_area and source == 'from_parts' and part_line.service_commission_source != 'from_parts' \
                 and distribution == 'equal':
             distribution = 'by_part'  # switching to «من الأجزاء»: each part keeps its own split by default
-        # «كل جزء حسب تهيئته» exists for service areas only; a part (also a basis
-        # part of an area) splits equally or by technician ratio.
-        allowed = ('equal', 'by_technician_ratio', 'by_part') if is_area else ('equal', 'by_technician_ratio')
+        # «كل جزء حسب تهيئته» exists only for a service area whose commission
+        # comes «من الأجزاء»: an area with its own commission splits it between
+        # all its technicians (equally or by ratio), whatever the template.
+        allowed = ('equal', 'by_technician_ratio', 'by_part') if is_area and source == 'from_parts' \
+            else ('equal', 'by_technician_ratio')
         if distribution not in allowed:
             distribution = 'equal'
         vals = {

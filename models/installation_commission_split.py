@@ -90,7 +90,10 @@ class WofOrderLineCommissionSplit(models.Model):
         """
         self.ensure_one()
         total = (self.configured_commission or 0.0) if total is None else total
-        rule = self._wof_rule_line().technician_commission_distribution or 'equal'
+        rule_line = self._wof_rule_line()
+        rule = rule_line.technician_commission_distribution or 'equal'
+        if rule == 'by_part' and rule_line.service_commission_source != 'from_parts':
+            rule = 'equal'  # an area with its own commission splits it between all its technicians
         blocked = {emp for _part, emp in excluded}
         shares, weights = {}, {}
         if self.part_line_ids and rule == 'by_part':

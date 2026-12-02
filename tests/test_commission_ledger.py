@@ -413,3 +413,25 @@ class TestCommissionLedger(TransactionCase):
         self.assertEqual(rule, 'equal')
         self.assertEqual(sorted(amount for amount, *_rest in plan.values()), [15.0, 15.0])
 
+    def test_independent_area_never_splits_by_part(self):
+        """Old data (independent area set to by part) splits equally between all technicians."""
+        area, kids = self.make_area()
+        partner = self.root['res.partner'].create({'name': 'عميل المستقلة', 'mobile': '0500000094'})
+        size = self.env['wof.car.size'].search([], limit=1)
+        order = self.env['wof.installation.order'].create({
+            'partner_id': partner.id, 'vehicle_plate': 'AREA 5', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
+        order.wof_add_services([{'film_id': self.film.id, 'part_id': area.id}])
+        line = order.line_ids
+        area_line = self.film.film_part_line_ids.filtered(lambda rec: rec.car_part_id == area)
+        # Bypass the matrix (which no longer allows it) to mimic data saved before.
+        area_line.write({'service_commission_source': 'independent', 'technician_commission_distribution': 'by_part'})
+        front = line.part_line_ids.filtered(lambda rec: rec.part_id == kids[0])
+        rear = line.part_line_ids - front
+        line.wof_area_update(front.ids, {'technician_ids': [self.techs[0].id]})
+        line.wof_area_update(rear.ids, {'technician_ids': self.techs.ids})
+        line._write_line_internal({'configured_commission': 30.0})
+        rule, plan = line._wof_commission_plan()
+        self.assertEqual(rule, 'equal')
+        self.assertEqual(sorted(amount for amount, *_rest in plan.values()), [15.0, 15.0])
+        self.assertEqual({key[0] for key in plan}, {False})
+
