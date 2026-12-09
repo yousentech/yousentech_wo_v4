@@ -197,12 +197,13 @@ class WofOrderLineCommission(models.Model):
             details[part_id] = (share + amount, count + 1)
         return details
 
-    def _wof_refunded_fraction(self):
-        """Share of the service returned by posted credit notes (0..1)."""
+    def _wof_refunded_fraction(self, upto=None):
+        """Share of the service returned by posted credit notes (0..1); ``upto``: only up to that one."""
         self.ensure_one()
         qty = 0.0
         for refund in self.order_id._wof_posted_refunds():
-            qty += refund._wof_refund_service_qty().get(self, 0.0)
+            if upto is None or refund.id <= upto.id:
+                qty += refund._wof_refund_service_qty().get(self, 0.0)
         return min(1.0, qty / (self.quantity or 1.0))
 
     # ------------------------------------------------------------ ledger ops
@@ -240,13 +241,19 @@ class WofOrderLineCommission(models.Model):
             entries = line._wof_entries()
             if entries.filtered(lambda entry: entry.state in ('approved', 'paid')):
                 continue  # frozen: only reversal, recalculation or adjustment change it
-            if line._wof_entries(types=('normal', 'reversal'), states=LIVE_STATES + ('cancelled',)).filtered(
-                    'refund_move_id'):
-                continue  # already returned by a credit note
             # Freeze only once the technicians are locked (sent to quality); an
             # invoice posted earlier (payment first) approves at that moment.
             freeze = (approve or line.commission_state == 'approved') \
                 and line.order_id.state in ('quality', 'ready', 'delivered')
+            if line._wof_entries(types=('normal', 'reversal'), states=LIVE_STATES + ('cancelled',)).filtered(
+                    'refund_move_id'):
+                # Already partly returned by a credit note: the split stays as returned,
+                # what is left is still approved by the commission event.
+                if freeze:
+                    line._wof_entries(states=('pending',)).write({
+                        'state': 'approved', 'approved_at': now, 'approved_by_id': self.env.user.id,
+                        'source': source or _('الاعتماد')})
+                continue
             completed_only = freeze and (line.commission_event or 'delivery') == 'delivery' \
                 and not self.env.context.get('wof_commission_no_task_check')
             total = line._wof_commission_total()
@@ -305,29 +312,59 @@ class WofOrderLineCommission(models.Model):
             if entry.state == 'approved':
                 entry.write({'state': 'pending', 'approved_at': False, 'approved_by_id': False, 'source': source})
             else:
-                entry._wof_reverse_amount(entry.amount, source)
+                left = entry.currency_id.round(entry.amount - entry._wof_returned())
+                if not float_is_zero(left, precision_rounding=entry.currency_id.rounding):
+                    entry._wof_reverse_amount(left, source)
 
-    def _wof_commission_reverse(self, fraction, move):
-        """Return ``fraction`` of each frozen entry of these services (credit note ``move``)."""
-        for entry in self._wof_entries():
-            currency = entry.currency_id
-            returned = -sum(entry.reversal_ids.filtered(lambda rev: rev.state in LIVE_STATES).mapped('amount'))
-            remaining = currency.round(entry.amount - returned)
-            amount = min(currency.round(entry.amount * fraction), remaining)
-            if float_compare(amount, 0.0, precision_rounding=currency.rounding) <= 0:
+    def _wof_reversible_entries(self):
+        """Entries a credit note returns: the commissions and their recalculation adjustments."""
+        return self._wof_entries(types=('normal', 'adjustment'))
+
+    def _wof_commission_reverse(self, move, entries=None, upto=None):
+        """Return the share of each frozen entry sold back by the credit notes.
+
+        Cumulative: each entry is returned up to (its amount x returned share of
+        the service, up to ``upto``), so several partial credit notes add up to
+        exactly the whole commission and a later recalculation keeps returning
+        the right share. Cents are settled on the service, so the parts of a
+        service area always add up.
+        """
+        for line in self:
+            currency = line.currency_id or line.order_id.company_id.currency_id
+            share = line._wof_refunded_fraction(upto=upto)
+            todo = (entries if entries is not None else line._wof_reversible_entries()).filtered(
+                lambda entry: entry.line_id == line)
+            if not todo or float_is_zero(share, precision_digits=6):
                 continue
-            if entry.state == 'pending' and not returned \
-                    and float_compare(amount, entry.amount, precision_rounding=currency.rounding) >= 0:
-                # Not approved yet: nothing was due, the estimate is simply cancelled.
-                entry.write({'state': 'cancelled', 'state_before_cancel': entry.state,
-                             'refund_move_id': move.id, 'source': _('مرتجع: %s') % move.name})
-            else:
-                # Approved or paid: the original stays, a negative entry returns it.
-                entry._wof_reverse_amount(amount, _('مرتجع: %s') % move.name, move=move)
+            plan = {}
+            for entry in todo:
+                plan[entry] = currency.round(entry.amount * share) - entry._wof_returned()
+            target = currency.round(sum(todo.mapped('amount')) * share) - sum(entry._wof_returned() for entry in todo)
+            diff = currency.round(target - sum(plan.values()))
+            if not float_is_zero(diff, precision_rounding=currency.rounding):
+                biggest = max(todo, key=lambda entry: (abs(entry.amount), -entry.id))
+                plan[biggest] = plan[biggest] + diff
+            for entry, amount in plan.items():
+                amount = currency.round(amount)
+                if float_is_zero(amount, precision_rounding=currency.rounding):
+                    continue
+                if entry.state == 'pending' and entry.entry_type == 'normal' and not entry._wof_returned() \
+                        and float_compare(amount, entry.amount, precision_rounding=currency.rounding) >= 0:
+                    # Not approved yet: nothing was due, the estimate is simply cancelled.
+                    entry.write({'state': 'cancelled', 'state_before_cancel': entry.state,
+                                 'refund_move_id': move.id, 'source': _('مرتجع: %s') % move.name})
+                else:
+                    # Approved or paid: the original stays, a negative entry returns it.
+                    entry._wof_reverse_amount(amount, _('مرتجع: %s') % move.name, move=move)
 
 
 class WofTechnicianCommissionOps(models.Model):
     _inherit = 'wof.technician.commission'
+
+    def _wof_returned(self):
+        """Amount of this entry already returned by live reversals."""
+        self.ensure_one()
+        return -sum(self.reversal_ids.filtered(lambda rev: rev.state in LIVE_STATES).mapped('amount'))
 
     def _wof_reverse_amount(self, amount, source, move=None, reason=False):
         """Negative entry returning ``amount`` of this entry (same technician and service)."""
@@ -489,18 +526,21 @@ class WofOrderCommission(models.Model):
             per_unit = line._resolved_configured_commission(price, commission)
             accrued = line.commission_state == 'approved'
             completed_only = accrued and (line.commission_event or 'delivery') == 'delivery'
-            factor = 1.0 - line._wof_refunded_fraction()
+            returned = line._wof_refunded_fraction()
+            currency = line.currency_id or self.company_id.currency_id
             total = line._wof_commission_total(per_unit=per_unit)
-            rule, shares = line._wof_commission_plan(total * factor, completed_only=completed_only)
+            # Shares of the whole commission; what credit notes sold back is returned from them.
+            rule, shares = line._wof_commission_plan(total, completed_only=completed_only)
             details = line._wof_part_details(shares)
             live = line._wof_entries(types=('normal', 'reversal', 'adjustment'))
             keys = set(shares) | {self.env['wof.installation.order.line']._wof_entry_key(entry) for entry in live}
             for key in sorted(keys, key=lambda item: (item[0] or 0, item[1])):
                 mine = live.filtered(lambda entry: (entry.part_line_id.id or False, entry.employee_id.id) == key)
-                new_amount, weight, info = shares.get(key, (0.0, 0.0, {}))
+                gross, weight, info = shares.get(key, (0.0, 0.0, {}))
                 plan.append({
                     'line': line, 'key': key, 'employee_id': key[1], 'old': sum(mine.mapped('amount')),
-                    'new': new_amount, 'weight': weight, 'info': info, 'rule': rule, 'total': total, 'per_unit': per_unit,
+                    'new': currency.round(gross - currency.round(gross * returned)), 'gross': gross,
+                    'weight': weight, 'info': info, 'rule': rule, 'total': total, 'per_unit': per_unit,
                     'details': details,
                     'paid': bool(mine.filtered(lambda entry: entry.state == 'paid')),
                     'state': 'approved' if accrued else 'pending',
@@ -518,6 +558,7 @@ class WofOrderCommission(models.Model):
         now = fields.Datetime.now()
         plan = self._wof_commission_recalc_plan()
         changes = []
+        created = ledger.browse()
         for line in {row['line'] for row in plan}:
             per_unit = next(row['per_unit'] for row in plan if row['line'] == line)
             if line.configured_commission != per_unit:
@@ -536,28 +577,40 @@ class WofOrderCommission(models.Model):
                 lambda entry: (entry.part_line_id.id or False, entry.employee_id.id) == key)
             part_line = self.env['wof.installation.order.line.part'].browse(key[0]) if key[0] else None
             if row['paid']:
-                ledger.create({
-                    'company_id': self.company_id.id, 'order_id': self.id, 'line_id': line.id,
-                    'part_line_id': key[0] or False,
-                    'car_part_id': part_line.part_id.id if part_line else line.car_part_id.id,
-                    'employee_id': emp, 'entry_type': 'adjustment', 'state': 'approved',
-                    'distribution': row['rule'], 'weight': row['weight'], 'service_commission': row['total'],
-                    'amount': diff, 'commission_event': line.commission_event or 'delivery',
-                    'source': source, 'reason': reason, 'approved_at': now, 'approved_by_id': self.env.uid,
-                })
+                # Paid stays as it is: the difference of the whole commission is
+                # adjusted, and credit notes return their share of it too.
+                base = sum(live.filtered(lambda entry: entry.entry_type in ('normal', 'adjustment')).mapped('amount'))
+                gross_diff = currency.round(row['gross'] - base)
+                if not float_is_zero(gross_diff, precision_rounding=currency.rounding):
+                    created |= ledger.create({
+                        'company_id': self.company_id.id, 'order_id': self.id, 'line_id': line.id,
+                        'part_line_id': key[0] or False,
+                        'car_part_id': part_line.part_id.id if part_line else line.car_part_id.id,
+                        'employee_id': emp, 'entry_type': 'adjustment', 'state': 'approved',
+                        'distribution': row['rule'], 'weight': row['weight'], 'service_commission': row['total'],
+                        'amount': gross_diff, 'commission_event': line.commission_event or 'delivery',
+                        'source': source, 'reason': reason, 'approved_at': now, 'approved_by_id': self.env.uid,
+                    })
             else:
                 new_entry = ledger.browse()
-                if not float_is_zero(row['new'], precision_rounding=currency.rounding):
-                    values = line._wof_entry_values(key, row['new'], row['weight'], row['rule'], row['total'],
+                if not float_is_zero(row['gross'], precision_rounding=currency.rounding):
+                    values = line._wof_entry_values(key, row['gross'], row['weight'], row['rule'], row['total'],
                                                     row['state'], source, row['details'], row['info'])
                     values['reason'] = reason
                     if row['state'] == 'approved':
                         values.update(approved_at=now, approved_by_id=self.env.uid)
                     new_entry = ledger.create(values)
+                    created |= new_entry
                 live.write({'state': 'replaced', 'source': source})
                 for old in live:
                     old._wof_log(_('استُبدلت بـ %s — %s') % (new_entry.name or _('لا شيء'), reason))
             changes.append('%s: %.2f ← %.2f' % (line._wof_employee_names([emp]).get(emp, ''), row['new'], row['old']))
+        # The new figures are whole commissions: each credit note returns its share again.
+        for line in created.line_id:
+            mine = created.filtered(lambda entry: entry.line_id == line)
+            for refund in self.with_env(ledger.env)._wof_posted_refunds().sorted('id'):
+                if line in refund._wof_refund_service_qty():
+                    line._wof_commission_reverse(refund, entries=mine, upto=refund)
         self._log_business_event('order.commission_recalculated', note=reason)
         self.message_post(body=_('أُعيد احتساب العمولة (%s). %s') % (
             reason, ' · '.join(changes) if changes else _('لا تغيير في المبالغ.')))
@@ -709,8 +762,8 @@ class AccountMoveCommission(models.Model):
                                     ('state_before_cancel', '!=', False)]):
                 continue  # already applied
             services = move._wof_refund_service_qty()
-            for service, qty in services.items():
-                service._wof_commission_reverse(min(1.0, qty / (service.quantity or 1.0)), move)
+            for service in services:
+                service._wof_commission_reverse(move)
             order = move._wof_refund_order()
             if order and not services and ledger.search_count(
                     [('order_id', '=', order.id), ('state', 'in', ('approved', 'paid'))]):

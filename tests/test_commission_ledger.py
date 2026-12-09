@@ -435,3 +435,177 @@ class TestCommissionLedger(TransactionCase):
         self.assertEqual(sorted(amount for amount, *_rest in plan.values()), [15.0, 15.0])
         self.assertEqual({key[0] for key in plan}, {False})
 
+
+    # ------------------------------------------------------ complex scenarios
+    def ledger_engine(self):
+        return self.env['wof.commission.engine']._wof_ledger()
+
+    def mark_paid(self, order):
+        entries = self.entries(order, ('approved',)).filtered(lambda entry: entry.entry_type == 'normal')
+        self.ledger_engine().browse(entries.ids).write({'state': 'paid'})
+
+    def area_order(self, plate, rear_rule='equal'):
+        area, kids = self.make_area(rear_rule=rear_rule)
+        partner = self.root['res.partner'].create({'name': 'عميل %s' % plate, 'mobile': '0500000%03d' % len(plate)})
+        size = self.env['wof.car.size'].search([], limit=1)
+        order = self.env['wof.installation.order'].create({
+            'partner_id': partner.id, 'vehicle_plate': plate, 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
+        order.wof_add_services([{'film_id': self.film.id, 'part_id': area.id}])
+        line = order.line_ids
+        front = line.part_line_ids.filtered(lambda rec: rec.part_id == kids[0])
+        line.wof_area_update(front.ids, {'technician_ids': [self.techs[0].id]})
+        line.wof_area_update((line.part_line_ids - front).ids, {'technician_ids': self.techs.ids})
+        return order, kids
+
+    def test_scenario_partial_refunds_never_exceed_the_commission(self):
+        """Ratio split 45.45 / 54.55, returned 25% + 25% + 50% then 50% more: exactly zero, never below."""
+        self.set_matrix(100, 'by_technician_ratio')
+        self.addCleanup(self.set_matrix, 100, 'equal')
+        order = self.make_order()
+        self.deliver(order)
+        invoice = self.invoice(order)
+        self.refund(invoice, quantity=0.25)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 34.09, 'فني صالح': 40.91})
+        self.refund(invoice, quantity=0.25)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 22.72, 'فني صالح': 27.28})
+        last = self.refund(invoice, quantity=0.5)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 0.0, 'فني صالح': 0.0})
+        # Applying a credit note again changes nothing; undoing the middle one gives its share back.
+        last._wof_commission_apply_refund()
+        self.assertEqual(round(sum(self.entries(order).mapped('amount')), 2), 0.0)
+        last.button_draft()
+        self.assertEqual(self.amounts(order), {'فني أحمد': 22.72, 'فني صالح': 27.28})
+        last.action_post()
+        self.assertEqual(self.amounts(order), {'فني أحمد': 0.0, 'فني صالح': 0.0})
+
+    def test_scenario_refund_then_recalculation_then_refund(self):
+        """Half returned, settings raised to 120 and recalculated, then the rest returned and undone."""
+        order = self.make_order()
+        self.deliver(order)
+        invoice = self.invoice(order)
+        first = self.refund(invoice, quantity=0.5)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 25.0, 'فني صالح': 25.0})
+        self.set_matrix(120, 'equal')
+        self.addCleanup(self.set_matrix, 100, 'equal')
+        order._wof_commission_recalc_apply('رفع العمولة')
+        self.assertEqual(self.amounts(order), {'فني أحمد': 30.0, 'فني صالح': 30.0})  # 120 less the half returned
+        second = self.refund(invoice, quantity=0.5)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 0.0, 'فني صالح': 0.0})
+        second.button_draft()
+        self.assertEqual(self.amounts(order), {'فني أحمد': 30.0, 'فني صالح': 30.0})
+        first.button_draft()  # no return left: the whole recalculated commission
+        self.assertEqual(self.amounts(order), {'فني أحمد': 60.0, 'فني صالح': 60.0})
+
+    def test_scenario_paid_then_recalculated_then_fully_returned(self):
+        order = self.make_order()
+        self.deliver(order)
+        invoice = self.invoice(order)
+        self.mark_paid(order)
+        self.set_matrix(120, 'equal')
+        self.addCleanup(self.set_matrix, 100, 'equal')
+        order._wof_commission_recalc_apply('رفع بعد الصرف')
+        self.assertEqual(self.amounts(order), {'فني أحمد': 60.0, 'فني صالح': 60.0})
+        self.refund(invoice)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 0.0, 'فني صالح': 0.0})
+        self.assertEqual(set(self.entries(order).filtered(lambda e: e.entry_type == 'normal').mapped('state')), {'paid'})
+
+    def test_scenario_refund_before_delivery_still_approves(self):
+        """Paid and partly returned before the car is delivered: the rest is approved on delivery."""
+        order = self.make_order()
+        self.to_ready(order)
+        invoice = self.invoice(order)
+        self.refund(invoice, quantity=0.5)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 25.0, 'فني صالح': 25.0})
+        self.deliver_ready(order)
+        normal = self.entries(order).filtered(lambda entry: entry.entry_type == 'normal')
+        self.assertEqual(set(normal.mapped('state')), {'approved'})
+        self.assertEqual(self.amounts(order), {'فني أحمد': 25.0, 'فني صالح': 25.0})
+
+    def test_scenario_pending_recalculation_then_delivery(self):
+        order = self.make_order()
+        self.to_ready(order)
+        self.set_matrix(120, 'by_technician_ratio')
+        self.addCleanup(self.set_matrix, 100, 'equal')
+        order._wof_commission_recalc_apply('تعديل قبل التسليم')
+        self.assertEqual(set(self.entries(order).mapped('state')), {'pending'})
+        self.assertEqual(self.amounts(order), {'فني أحمد': 54.55, 'فني صالح': 65.45})
+        self.deliver_ready(order)
+        self.assertEqual(set(self.entries(order).mapped('state')), {'approved'})
+        self.assertEqual(self.amounts(order), {'فني أحمد': 54.55, 'فني صالح': 65.45})
+
+    def test_scenario_unfinished_task_fixed_by_recalculation(self):
+        order = self.make_order()
+        self.to_ready(order)
+        task = order.task_ids.filtered(lambda rec: rec.employee_id == self.techs[1])
+        task.with_context(wof_task_internal=True).write({'done': False})
+        self.deliver_ready(order)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 100.0})
+        order._wof_commission_recalc_apply('بدون تغيير')
+        self.assertEqual(self.amounts(order), {'فني أحمد': 100.0})
+        task.with_context(wof_task_internal=True).write({'done': True})
+        order._wof_commission_recalc_apply('أنهى صالح مهمته')
+        self.assertEqual(self.amounts(order), {'فني أحمد': 50.0, 'فني صالح': 50.0})
+        self.assertEqual(set(self.entries(order).mapped('state')), {'approved'})
+
+    def test_scenario_refund_of_one_service_only(self):
+        service = self.root['product.product'].create({'name': 'خدمة ثانية', 'type': 'service', 'invoice_policy': 'order'})
+        second = self.root['wof.car.parts'].create({
+            'code': 'COM-SIDE', 'name': 'جوانب العمولة', 'part_type': 'car_part', 'product_id': service.id})
+        self.film.wof_film_apply('comp_add', {'part_id': second.id})
+        self.set_matrix(100, 'equal')
+        order = self.make_order()
+        line_2 = self.env['wof.installation.order.line'].create({
+            'order_id': order.id, 'service_type_id': self.activity.id,
+            'film_category_id': self.film.id, 'car_part_id': second.id})
+        line_2.with_context(wof_skip_technician_check=True)._write_line_internal(
+            {'technician_ids': [(6, 0, self.techs[1].ids)]})
+        self.deliver(order)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 50.0, 'فني صالح': 150.0})
+        invoice = self.invoice(order)
+        refund = invoice._reverse_moves([{'ref': 'مرتجع خدمة'}])
+        for aml in refund.invoice_line_ids.filtered(lambda aml: aml.sale_line_ids.wof_order_line_id):
+            if aml.sale_line_ids.wof_order_line_id != line_2:
+                aml.quantity = 0.0
+        refund.action_post()
+        self.assertEqual(self.amounts(order), {'فني أحمد': 50.0, 'فني صالح': 50.0})
+        self.assertEqual(round(sum(self.entries(order).filtered(lambda e: e.line_id == line_2).mapped('amount')), 2), 0.0)
+
+    def test_scenario_area_parts_partial_refund(self):
+        """Per-part split (front 10 to Ahmed; rear 20 by weights 50/60), half returned: every share halved."""
+        order, kids = self.area_order('AREA 9', rear_rule='by_technician_ratio')
+        self.deliver(order)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 19.09, 'فني صالح': 10.91})
+        invoice = self.invoice(order)
+        refund = self.refund(invoice, quantity=0.5)
+        reversals = self.entries(order).filtered(lambda entry: entry.entry_type == 'reversal')
+        self.assertEqual(sorted(reversals.mapped('amount')), [-5.45, -5.0, -4.55])
+        self.assertEqual(set(reversals.mapped('car_part_id')), set(kids))
+        self.assertEqual(round(sum(self.entries(order).mapped('amount')), 2), 15.0)
+        refund.button_draft()
+        self.assertEqual(self.amounts(order), {'فني أحمد': 19.09, 'فني صالح': 10.91})
+
+    def test_scenario_percent_on_actual_price_with_refund_and_recalc(self):
+        """10% on the price actually charged (400 of 500): 40, half returned, recalculation keeps 20."""
+        self.set_matrix(10, 'equal')
+        snap = self.film.wof_matrix_load()
+        for line in snap['lines']:
+            line['commission'].update({'type': 'percent'})
+        self.film.wof_matrix_save({'lines': snap['lines']})
+        self.addCleanup(self.set_matrix, 100, 'equal')
+        self.profile.wof_flow_apply('set', {'commission_percent_base': 'actual'})
+        self.addCleanup(self.profile.wof_flow_apply, 'set', {'commission_percent_base': 'configured'})
+        order = self.make_order()
+        line = order.line_ids
+        self.assertEqual(line.configured_commission, 50.0)
+        line._write_line_internal({'unit_price': 400.0})
+        self.assertEqual(line._wof_commission_total(), 40.0)
+        self.deliver(order)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 20.0, 'فني صالح': 20.0})
+        invoice = self.invoice(order)
+        self.refund(invoice, quantity=0.5)
+        self.assertEqual(self.amounts(order), {'فني أحمد': 10.0, 'فني صالح': 10.0})
+        order._wof_commission_recalc_apply('مراجعة')
+        self.assertEqual(self.amounts(order), {'فني أحمد': 10.0, 'فني صالح': 10.0})
+        self.profile.wof_flow_apply('set', {'commission_percent_base': 'configured'})
+        order._wof_commission_recalc_apply('على السعر المهيأ')  # 10% of 500 = 50, half returned
+        self.assertEqual(self.amounts(order), {'فني أحمد': 12.5, 'فني صالح': 12.5})
