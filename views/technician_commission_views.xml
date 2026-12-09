@@ -79,6 +79,7 @@
                             <field name="approved_by_id"/>
                             <field name="source"/>
                             <field name="reason" invisible="not reason"/>
+                            <field name="payout_id" invisible="not payout_id"/>
                         </group>
                         <group string="الارتباطات" invisible="not reversed_entry_id and not refund_move_id and not reversal_ids">
                             <field name="reversed_entry_id" invisible="not reversed_entry_id"/>
@@ -106,6 +107,7 @@
                 <field name="name"/>
                 <field name="film_category_id"/>
                 <field name="car_part_id"/>
+                <field name="payout_id"/>
                 <filter name="live" string="السارية" domain="[('state', 'in', ('pending', 'approved', 'paid'))]"/>
                 <separator/>
                 <filter name="pending" string="معلّقة" domain="[('state', '=', 'pending')]"/>

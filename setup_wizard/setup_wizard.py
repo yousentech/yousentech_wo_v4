@@ -289,6 +289,16 @@ class WofCompanyProfile(models.Model):
         [('commission', 'لها عمولة'), ('none', 'بدون عمولة')],
         string='عمولة الخدمة المجانية', default='commission', required=True,
         help='الخدمة التي صافي سعرها صفر (مجانية أو مخصومة بالكامل).')
+    commission_payout_entry = fields.Selection(
+        [('none', 'بدون قيد محاسبي'), ('entry', 'بقيد محاسبي')],
+        string='صرف العمولات', default='none', required=True,
+        help='بقيد: تأكيد الصرف يرحّل قيدًا من مصروف العمولات إلى الصندوق/البنك أو إلى حساب راتب كل فني.')
+    commission_expense_account_id = fields.Many2one(
+        'account.account', string='حساب مصروف عمولات الفنيين', company_dependent=True)
+    commission_cash_journal_id = fields.Many2one(
+        'account.journal', string='الدفتر الافتراضي للصرف النقدي', company_dependent=True)
+    commission_salary_journal_id = fields.Many2one(
+        'account.journal', string='الدفتر الافتراضي للصرف مع الراتب', company_dependent=True)
     required_vehicle_data = fields.Selection(
         [('plate_mobile', 'اللوحة وجوال العميل'),
          ('plate_vin_mobile', 'اللوحة والشاصي وجوال العميل')],
@@ -382,7 +392,8 @@ class WofCompanyProfile(models.Model):
             'operation_technician_required',
             'payment_policy', 'discount_scope', 'discount_enabled', 'discount_default_limit',
             'discount_allow_override_request', 'discount_reason_required_from', 'commission_event',
-            'commission_percent_base', 'commission_free_service',
+            'commission_percent_base', 'commission_free_service', 'commission_payout_entry',
+            'commission_expense_account_id', 'commission_cash_journal_id', 'commission_salary_journal_id',
             'required_vehicle_data', 'use_inventory', 'use_appointments', 'stock_allow_shortage', 'vin_validation', 'ui_intake', 'ui_execution', 'ui_quality', 'ui_attachments', 'ui_timeline', 'ui_extras',
             'advanced_pricing', 'advanced_commission',
         }

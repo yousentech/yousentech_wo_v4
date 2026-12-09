@@ -758,8 +758,7 @@ class AccountMoveCommission(models.Model):
         """Reverse the commissions returned by this posted credit note (once)."""
         ledger = self.env['wof.commission.engine']._wof_ledger()
         for move in self.filtered(lambda rec: rec.move_type == 'out_refund' and rec.state == 'posted'):
-            if ledger.search_count([('refund_move_id', '=', move.id), '|', ('state', 'in', LIVE_STATES),
-                                    ('state_before_cancel', '!=', False)]):
+            if move._wof_refund_applied():
                 continue  # already applied
             services = move._wof_refund_service_qty()
             for service in services:
@@ -770,6 +769,17 @@ class AccountMoveCommission(models.Model):
                 order.message_post(body=_(
                     'لم يُطابَق المرتجع %s مع خدمات الأمر، فلم تُعكس العمولة تلقائيًا. '
                     'راجعها بـ«إعادة احتساب العمولة» أو «تسوية عمولة».') % move.name)
+
+    def _wof_refund_applied(self):
+        """Whether this credit note's return is in the ledger (a paid return undone nets to zero)."""
+        self.ensure_one()
+        ledger = self.env['wof.commission.engine']._wof_ledger()
+        if ledger.search_count([('refund_move_id', '=', self.id), ('state', '=', 'cancelled'),
+                                ('state_before_cancel', '!=', False)]):
+            return True
+        live = ledger.search([('refund_move_id', '=', self.id), ('state', 'in', LIVE_STATES)])
+        currency = self.company_id.currency_id
+        return bool(live) and not float_is_zero(sum(live.mapped('amount')), precision_rounding=currency.rounding)
 
     def _post(self, soft=True):
         posted = super()._post(soft=soft)
@@ -788,6 +798,14 @@ class AccountMoveCommission(models.Model):
                              'refund_move_id': False, 'source': source})
             elif entry.entry_type == 'reversal' and entry.state == 'approved':
                 entry.write({'state': 'cancelled', 'source': source})
+        # A return already deducted in a payout stays paid: it is given back in the next payout.
+        for refund in refunds:
+            live = ledger.search([('refund_move_id', '=', refund.id), ('entry_type', '=', 'reversal'),
+                                  ('state', 'in', LIVE_STATES)])
+            for original in live.reversed_entry_id:
+                net = sum(live.filtered(lambda rev: rev.reversed_entry_id == original).mapped('amount'))
+                if float_compare(net, 0.0, precision_rounding=original.currency_id.rounding) < 0:
+                    original._wof_reverse_amount(net, _('أُلغي أثر المرتجع %s بعد صرفه') % refund.name, move=refund)
 
     def button_draft(self):
         result = super().button_draft()

@@ -633,6 +633,13 @@ export class WofSetupFlow extends Component {
         ];
     }
 
+    get payoutEntryOptions() {
+        return [
+            { key: "none", name: _t("بدون قيد محاسبي"), desc: _t("الصرف يسجَّل في سجل العمولات فقط، والمحاسبة تُقيَّد يدويًا.") },
+            { key: "entry", name: _t("بقيد محاسبي"), desc: _t("تأكيد الصرف يرحّل قيدًا: مصروف العمولات مقابل الصندوق/البنك أو حساب راتب كل فني.") },
+        ];
+    }
+
     // --------------------------------------------------------------- review
     get summary() {
         const d = this.state.data;

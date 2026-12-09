@@ -75,6 +75,13 @@
         ]"/>
     </record>
 
+    <record id="group_wo_commission_payout" model="res.groups">
+        <field name="name">تأكيد صرف العمولات</field>
+        <field name="category_id" ref="wo_category_priv"/>
+        <field name="implied_ids" eval="[(4, ref('group_wo_employee'))]"/>
+        <field name="comment">يؤكد صرف عمولات الفنيين ويلغيه (مع ترحيل القيد المحاسبي وعكسه).</field>
+    </record>
+
     <record id="group_wo_settings" model="res.groups">
         <field name="name">مسؤول تهيئة نظام العناية</field>
         <field name="category_id" ref="wo_category_priv"/>
@@ -225,6 +232,17 @@
     <record id="rule_wof_technician_commission_company" model="ir.rule">
         <field name="name">عمولات الفنيين: فروع المستخدم</field>
         <field name="model_id" ref="model_wof_technician_commission"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="rule_wof_commission_payout_company" model="ir.rule">
+        <field name="name">صرف العمولات: فروع المستخدم</field>
+        <field name="model_id" ref="model_wof_commission_payout"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_wof_commission_payout_line_company" model="ir.rule">
+        <field name="name">سطور صرف العمولات: فروع المستخدم</field>
+        <field name="model_id" ref="model_wof_commission_payout_line"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
 </odoo>

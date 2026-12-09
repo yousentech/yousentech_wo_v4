@@ -37,6 +37,10 @@ FLOW_SCALARS = {
     'invoice_discount_mode': ('net', 'visible'),
     'sale_detail_mode': ('note', 'description'),
     'delivery_unpaid_policy': ('block', 'warn', 'allow'),
+    'commission_payout_entry': ('none', 'entry'),
+    'commission_expense_account_id': 'account',
+    'commission_cash_journal_id': 'journal_cash',
+    'commission_salary_journal_id': 'journal_general',
 }
 
 
@@ -80,6 +84,18 @@ class WofCompanyProfileSetupFlow(models.Model):
             ('type_tax_use', '=', 'sale'),
             ('active', '=', True),
         ])
+
+    def _wof_flow_payout_choices(self, kind):
+        """Accounts / journals of the current branch for the commission payout settings."""
+        company = self.env.company
+        # Read with the engine rights: the setup user need not have accounting access.
+        env = self.env['wof.commission.engine']._wof_ledger().env
+        if kind == 'account':
+            return env['account.account'].search([
+                ('company_id', '=', company.id), ('deprecated', '=', False),
+                ('account_type', 'in', ('expense', 'expense_direct_cost'))], order='code')
+        types = ['cash', 'bank'] if kind == 'journal_cash' else ['general']
+        return env['account.journal'].search([('company_id', '=', company.id), ('type', 'in', types)])
 
     def _wof_flow_invoice_mode(self):
         if self.operation_invoice_by_partner:
@@ -149,7 +165,22 @@ class WofCompanyProfileSetupFlow(models.Model):
                 'percent_base': self.commission_percent_base,
                 'free_service': self.commission_free_service,
             },
+            'payout': self._wof_flow_payout(),
             'issues': self._readiness_issues(),
+        }
+
+    def _wof_flow_payout(self):
+        profile = self.with_company(self.env.company)
+        choices = {kind: [{'id': rec.id, 'name': rec.display_name} for rec in self._wof_flow_payout_choices(kind)]
+                   for kind in ('account', 'journal_cash', 'journal_general')}
+        return {
+            'entry': self.commission_payout_entry,
+            'company': self.env.company.name,
+            'expense_account_id': profile.commission_expense_account_id.id or False,
+            'cash_journal_id': profile.commission_cash_journal_id.id or False,
+            'salary_journal_id': profile.commission_salary_journal_id.id or False,
+            'accounts': choices['account'], 'cash_journals': choices['journal_cash'],
+            'general_journals': choices['journal_general'],
         }
 
     def wof_flow_load(self):
@@ -280,6 +311,11 @@ class WofCompanyProfileSetupFlow(models.Model):
                 if number < 0 or number > 100:
                     raise ValidationError(_('النسبة يجب أن تكون بين 0 و100.'))
                 vals[name] = number
+            elif kind in ('account', 'journal_cash', 'journal_general'):
+                value = int(value) if value else False
+                if value and value not in self._wof_flow_payout_choices(kind).ids:
+                    raise ValidationError(_('الحساب أو الدفتر المختار غير متاح لهذا الفرع.'))
+                vals[name] = value
             elif kind == 'tax':
                 if value and value not in self._wof_flow_taxes().ids:
                     raise ValidationError(_('الضريبة المختارة غير متاحة لهذه الشركة.'))

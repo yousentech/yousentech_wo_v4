@@ -425,6 +425,32 @@
                             <strong class="wof_sf_card_title">الخدمة المجانية أو المخصومة بالكامل</strong>
                             <t t-call="yousentech_wo_v4.SetupFlow.Choice"><t t-set="options" t-value="freeServiceOptions"/><t t-set="value" t-value="d.tech.free_service"/><t t-set="label" t-value="'عمولة الخدمة المجانية'"/><t t-set="pick" t-value="(key) => this.setScalar('commission_free_service', key)"/></t>
                         </section>
+                        <section class="wof_sf_card">
+                            <strong class="wof_sf_card_title">صرف العمولات للفنيين</strong>
+                            <t t-call="yousentech_wo_v4.SetupFlow.Choice"><t t-set="options" t-value="payoutEntryOptions"/><t t-set="value" t-value="d.payout.entry"/><t t-set="label" t-value="'صرف العمولات'"/><t t-set="pick" t-value="(key) => this.setScalar('commission_payout_entry', key)"/></t>
+                            <t t-if="d.payout.entry === 'entry'">
+                                <p class="wof_sf_muted mt-2 mb-1">الحسابات والدفاتر لفرع «<t t-esc="d.payout.company"/>»؛ لكل فرع حساباته (بدّل الفرع من أعلى الشاشة لتهيئة فرع آخر).</p>
+                                <label class="wof_sf_label is-narrow">حساب مصروف عمولات الفنيين
+                                    <select t-att-class="'wof_sf_input' + (d.payout.expense_account_id ? '' : ' is-warn')" t-att-disabled="state.busy" t-on-change="(ev) => this.setScalar('commission_expense_account_id', ev.target.value)">
+                                        <option value="" t-att-selected="!d.payout.expense_account_id">اختر الحساب</option>
+                                        <t t-foreach="d.payout.accounts" t-as="o" t-key="o.id"><option t-att-value="o.id" t-att-selected="o.id === d.payout.expense_account_id" t-esc="o.name"/></t>
+                                    </select>
+                                </label>
+                                <label class="wof_sf_label is-narrow">الدفتر الافتراضي للصرف النقدي
+                                    <select class="wof_sf_input" t-att-disabled="state.busy" t-on-change="(ev) => this.setScalar('commission_cash_journal_id', ev.target.value)">
+                                        <option value="" t-att-selected="!d.payout.cash_journal_id">يُختار عند الصرف</option>
+                                        <t t-foreach="d.payout.cash_journals" t-as="o" t-key="o.id"><option t-att-value="o.id" t-att-selected="o.id === d.payout.cash_journal_id" t-esc="o.name"/></t>
+                                    </select>
+                                </label>
+                                <label class="wof_sf_label is-narrow">الدفتر الافتراضي للصرف مع الراتب
+                                    <select class="wof_sf_input" t-att-disabled="state.busy" t-on-change="(ev) => this.setScalar('commission_salary_journal_id', ev.target.value)">
+                                        <option value="" t-att-selected="!d.payout.salary_journal_id">يُختار عند الصرف</option>
+                                        <t t-foreach="d.payout.general_journals" t-as="o" t-key="o.id"><option t-att-value="o.id" t-att-selected="o.id === d.payout.salary_journal_id" t-esc="o.name"/></t>
+                                    </select>
+                                </label>
+                                <p class="wof_sf_muted mt-2 mb-0">مع الراتب: يُقيَّد صافي كل فني على «حساب راتب الموظف» في بطاقته (تبويب نظام الأفلام).</p>
+                            </t>
+                        </section>
                         <aside class="wof_sf_info"><i class="fa fa-info-circle" aria-hidden="true"/><div><strong>التغيير هنا للعمولات القادمة</strong><span>العمولة المعتمدة تتجمّد بإعداداتها وقت الاعتماد، والمرتجع يعكسها بالنسبة نفسها. لتطبيق الإعدادات الجديدة على أمر قائم استخدم «إعادة احتساب العمولة» فيه.</span></div></aside>
                     </t>
 

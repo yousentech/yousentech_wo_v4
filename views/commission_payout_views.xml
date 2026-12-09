@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Payout of technician commissions (per branch, all technicians or one). -->
+    <record id="view_wof_commission_payout_tree" model="ir.ui.view">
+        <field name="name">wof.commission.payout.tree</field>
+        <field name="model">wof.commission.payout</field>
+        <field name="arch" type="xml">
+            <tree string="صرف العمولات" decoration-muted="state == 'cancelled'" decoration-info="state == 'draft'">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="date_to" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="employee_id" optional="show"/>
+                <field name="method"/>
+                <field name="reference" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="amount_total" sum="الإجمالي"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'"
+                       decoration-success="state == 'confirmed'" decoration-muted="state == 'cancelled'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_wof_commission_payout_form" model="ir.ui.view">
+        <field name="name">wof.commission.payout.form</field>
+        <field name="model">wof.commission.payout</field>
+        <field name="arch" type="xml">
+            <form string="صرف العمولات">
+                <header>
+                    <button name="action_load" type="object" string="تحميل العمولات" class="btn-secondary"
+                            icon="fa-refresh" invisible="state != 'draft'"/>
+                    <button name="action_confirm" type="object" string="تأكيد الصرف" class="btn-primary"
+                            invisible="state != 'draft'" groups="yousentech_wo_v4.group_wo_commission_payout"
+                            confirm="تأكيد الصرف يجعل العمولات مدفوعة ويرحّل القيد المحاسبي إن كان مفعّلًا. متابعة؟"/>
+                    <button name="action_print" type="object" string="طباعة سند الصرف" icon="fa-print"
+                            invisible="state != 'confirmed'"/>
+                    <button name="action_open_cancel" type="object" string="إلغاء الصرف"
+                            invisible="state != 'confirmed'" groups="yousentech_wo_v4.group_wo_commission_payout"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="ملغى" bg_color="text-bg-secondary" invisible="state != 'cancelled'"/>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_entries" type="object" class="oe_stat_button" icon="fa-list"
+                                string="تفاصيل العمولات" invisible="not line_ids"/>
+                    </div>
+                    <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <field name="journal_types" invisible="1"/>
+                    <field name="with_entry" invisible="1"/>
+                    <group>
+                        <group string="ما يُصرف">
+                            <field name="company_id" readonly="state != 'draft'" groups="base.group_multi_company"
+                                   options="{'no_create': True}"/>
+                            <field name="date_to" readonly="state != 'draft'"/>
+                            <field name="employee_id" readonly="state != 'draft'" placeholder="كل فنيي الفرع"
+                                   options="{'no_create': True}" domain="[('company_id', 'in', [company_id, False])]"/>
+                        </group>
+                        <group string="طريقة الصرف">
+                            <field name="date" readonly="state != 'draft'"/>
+                            <field name="method" widget="radio" options="{'horizontal': true}" readonly="state != 'draft'"/>
+                            <field name="journal_id" readonly="state != 'draft'" options="{'no_create': True}"
+                                   required="with_entry and state == 'draft'"/>
+                            <field name="reference"/>
+                            <field name="amount_total" class="fw-bold fs-5"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-info" role="status" invisible="state != 'draft'">
+                        <i class="fa fa-info-circle me-1" title="معلومة"/>
+                        تُحمَّل تلقائيًا كل العمولات المعتمدة حتى التاريخ (العمولات، والمرتجعات بالسالب، والتسويات) لكل فني بصافيه.
+                        الفني الذي صافيه صفر أو سالب لا يدخل، ويُخصم رصيده من الصرف القادم.
+                        <span invisible="method != 'salary'">مع الراتب: يُقيَّد صافي كل فني على حساب راتبه من بطاقة الموظف.</span>
+                    </div>
+                    <div class="alert alert-warning" role="status" invisible="not skipped_note">
+                        <field name="skipped_note" nolabel="1"/>
+                    </div>
+                    <notebook>
+                        <page string="الفنيون" name="lines">
+                            <field name="line_ids" nolabel="1">
+                                <tree create="0" delete="0" edit="0">
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="employee_id"/>
+                                    <field name="entry_count"/>
+                                    <field name="commission_amount" sum="العمولات"/>
+                                    <field name="deduction_amount" sum="الخصومات"/>
+                                    <field name="amount" sum="الصافي"/>
+                                    <field name="salary_account_id" column_invisible="parent.method != 'salary'"
+                                           groups="hr.group_hr_user,yousentech_wo_v4.group_wo_manager"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="المحاسبة والسجل" name="accounting" invisible="state == 'draft'">
+                            <group>
+                                <group>
+                                    <field name="move_id" invisible="not move_id"/>
+                                    <field name="reverse_move_id" invisible="not reverse_move_id"/>
+                                    <field name="confirmed_at"/>
+                                    <field name="confirmed_by_id"/>
+                                </group>
+                                <group invisible="state != 'cancelled'">
+                                    <field name="cancel_reason"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_wof_commission_payout_search" model="ir.ui.view">
+        <field name="name">wof.commission.payout.search</field>
+        <field name="model">wof.commission.payout</field>
+        <field name="arch" type="xml">
+            <search string="صرف العمولات">
+                <field name="name"/>
+                <field name="employee_id"/>
+                <field name="reference"/>
+                <filter name="draft" string="مسودات" domain="[('state', '=', 'draft')]"/>
+                <filter name="confirmed" string="مؤكدة" domain="[('state', '=', 'confirmed')]"/>
+                <filter name="cancelled" string="ملغاة" domain="[('state', '=', 'cancelled')]"/>
+                <separator/>
+                <filter name="date" string="تاريخ الصرف" date="date"/>
+                <group expand="0" string="تجميع">
+                    <filter name="by_company" string="الفرع" context="{'group_by': 'company_id'}"/>
+                    <filter name="by_method" string="طريقة الصرف" context="{'group_by': 'method'}"/>
+                    <filter name="by_month" string="الشهر" context="{'group_by': 'date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_wof_commission_payouts" model="ir.actions.act_window">
+        <field name="name">صرف العمولات</field>
+        <field name="res_model">wof.commission.payout</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_wof_commission_payout_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">لا يوجد صرف عمولات بعد</p>
+            <p>أنشئ صرفًا جديدًا: تُحمَّل عمولات الفنيين المعتمدة حتى التاريخ لكل فني بصافيه، لكل الفنيين أو لفني واحد.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_wof_commission_payouts" name="صرف العمولات" parent="menu_wo_v4_operation"
+              action="action_wof_commission_payouts" sequence="5"
+              groups="yousentech_wo_v4.group_wo_manager,yousentech_wo_v4.group_wo_commission_payout"/>
+
+    <record id="view_wof_commission_payout_cancel_wizard_form" model="ir.ui.view">
+        <field name="name">wof.commission.payout.cancel.wizard.form</field>
+        <field name="model">wof.commission.payout.cancel.wizard</field>
+        <field name="arch" type="xml">
+            <form string="إلغاء صرف العمولات">
+                <div class="alert alert-warning" role="alert">
+                    <i class="fa fa-undo me-1" title="إلغاء"/>
+                    ترجع عمولات هذا الصرف «معتمدة» غير مدفوعة، ويُعكس القيد المحاسبي إن وُجد. يبقى الصرف ملغى في السجل.
+                </div>
+                <field name="payout_id" invisible="1"/>
+                <group><field name="reason" placeholder="مثال: صُرف بالخطأ لفرع آخر"/></group>
+                <footer>
+                    <button name="action_confirm" type="object" string="إلغاء الصرف" class="btn-danger"/>
+                    <button special="cancel" string="رجوع" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- Employee card: salary account for payouts «مع الراتب». -->
+    <record id="view_hr_employee_form_wof_commission" model="ir.ui.view">
+        <field name="name">hr.employee.form.wof.commission</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="نظام الأفلام" name="wof_films" groups="hr.group_hr_user,yousentech_wo_v4.group_wo_manager">
+                    <group>
+                        <group string="صرف العمولات">
+                            <field name="wof_salary_account_id" options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Payout voucher -->
+    <record id="action_report_commission_payout" model="ir.actions.report">
+        <field name="name">سند صرف العمولات</field>
+        <field name="model">wof.commission.payout</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">yousentech_wo_v4.report_commission_payout</field>
+        <field name="report_file">yousentech_wo_v4.report_commission_payout</field>
+        <field name="print_report_name">'سند صرف عمولات - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_wof_commission_payout"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_commission_payout">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page" dir="rtl" style="direction: rtl; text-align: right; font-size: 12px;">
+                        <h3 style="margin: 0 0 4px;">سند صرف عمولات الفنيين <span t-field="o.name"/></h3>
+                        <p style="color: #64748B; margin: 0 0 12px;">
+                            تاريخ الصرف: <span t-field="o.date"/> · العمولات المعتمدة حتى: <span t-field="o.date_to"/>
+                            · الفرع: <span t-field="o.company_id"/> · الطريقة: <span t-field="o.method"/>
+                            <t t-if="o.reference"> · المرجع: <span t-field="o.reference"/></t>
+                            <t t-if="o.state == 'cancelled'"> · <b style="color: #B91C1C;">ملغى</b></t>
+                        </p>
+                        <t t-foreach="o.line_ids" t-as="line">
+                            <t t-set="entries" t-value="line.entry_ids.sorted(lambda e: (e.approved_at or e.create_date, e.id))"/>
+                            <table class="table table-sm" style="border: 1px solid #E2E8F0; margin-bottom: 6px;">
+                                <thead style="background: #F1F5F9;">
+                                    <tr><th colspan="4"><span t-field="line.employee_id"/></th>
+                                        <th class="text-end">الصافي: <span t-field="line.amount"/></th></tr>
+                                    <tr><th>القيد</th><th>أمر التركيب / اللوحة</th><th>الخدمة / الجزء</th><th>النوع</th><th class="text-end">المبلغ</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="entries" t-as="e">
+                                        <td><span t-field="e.name"/></td>
+                                        <td><span t-esc="e.order_id.name or ''"/> <span t-esc="e.vehicle_plate or ''"/></td>
+                                        <td><span t-esc="e.film_category_id.name or ''"/> <span t-esc="e.car_part_id.name or e.source or ''"/></td>
+                                        <td><span t-field="e.entry_type"/></td>
+                                        <td class="text-end"><span t-field="e.amount"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p style="margin: 0 0 14px;">توقيع المستلم (<span t-field="line.employee_id"/>): ____________________</p>
+                        </t>
+                        <p style="font-size: 14px;"><b>إجمالي الصرف: <span t-field="o.amount_total"/></b></p>
+                        <p style="margin-top: 24px;">المحاسب: ____________________ · المدير: ____________________</p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

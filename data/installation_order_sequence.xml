@@ -14,4 +14,11 @@
         <field name="padding">5</field>
         <field name="company_id" eval="False"/>
     </record>
+    <record id="seq_wof_commission_payout" model="ir.sequence">
+        <field name="name">صرف عمولات الفنيين</field>
+        <field name="code">wof.commission.payout</field>
+        <field name="prefix">COMP/%(year)s/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
 </odoo>
