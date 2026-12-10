@@ -254,6 +254,41 @@ class TestOrderTechnicians(TransactionCase):
         self.assertFalse(old.plate)
         self.assertEqual(new_order.vehicle_id.vin, 'JTMHV05J604123452')
 
+    def test_second_car_for_the_customer(self):
+        """«Create» in the order's car field adds a new car to the customer; the first stays as it was."""
+        sizes = self.env['wof.car.size'].search([], limit=2)
+        partner = self.root['res.partner'].create({'name': 'عميل بسيارتين'})
+        Order = self.env['wof.installation.order']
+        first_order = Order.create({'partner_id': partner.id, 'vehicle_plate': 'ASD 123', 'car_size_id': sizes[0].id,
+                                    'vehicle_color_id': self.white.id})
+        first = first_order.vehicle_id
+        Vehicle = self.env['wof.vehicle'].with_context(wof_vehicle_partner_id=partner.id, default_partner_id=partner.id)
+        new_id, _label = Vehicle.name_create('ksa  777')
+        second = self.env['wof.vehicle'].browse(new_id)
+        self.assertNotEqual(second, first)
+        self.assertEqual((second.plate, second.partner_id), ('KSA 777', partner))
+        self.assertEqual(second.display_name, 'KSA 777')
+        self.assertEqual(_label, 'KSA 777')
+        self.assertEqual(partner.wof_vehicle_ids, first | second)
+        # The order takes the new car: nothing of the first car is kept.
+        order = Order.new({'partner_id': partner.id, 'vehicle_id': first.id})
+        order._onchange_wof_vehicle()
+        self.assertEqual(order.vehicle_color_id, self.white)
+        order.vehicle_id = second
+        order._onchange_wof_vehicle()
+        self.assertEqual(order.vehicle_plate, 'KSA 777')
+        self.assertFalse(order.vehicle_color_id)
+        self.assertFalse(order.car_size_id)
+        saved = Order.create({'partner_id': partner.id, 'vehicle_id': second.id, 'vehicle_plate': 'KSA 777',
+                              'car_size_id': sizes[-1].id})
+        self.assertEqual(saved.vehicle_id, second)
+        self.assertEqual(second.car_size_id, sizes[-1])
+        self.assertEqual((first.plate, first.color_id, first.car_size_id), ('ASD 123', self.white, sizes[0]))
+        # Typing a plate that is already registered takes that car (no duplicate).
+        self.assertEqual(Vehicle.name_create('ASD 123')[0], first.id)
+        with self.assertRaises(ValidationError):
+            Vehicle.name_create('   ')
+
     def test_team_member_needs_a_role(self):
         with self.assertRaises(ValidationError):
             self.root['wof.team.member'].create({'employee_id': self.not_tech.id, 'company_id': self.company_a.id,

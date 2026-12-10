@@ -72,6 +72,21 @@ class WofVehicle(models.Model):
     order_count = fields.Integer(string='الأوامر', compute='_compute_order_count')
     active = fields.Boolean(default=True)
 
+    @api.model
+    def name_create(self, name):
+        """«Create» in the order's car field: a new car of the order's customer with this plate.
+        A plate already registered (same country) is that car: the order then takes it."""
+        plate = normalize_plate(name)
+        if not plate:
+            raise ValidationError(_('اكتب رقم لوحة السيارة الجديدة.'))
+        country = self.env.context.get('default_plate_country') or 'SA'
+        existing = self.search([('plate', '=', plate), ('plate_country', '=', country)], limit=1)
+        if existing:
+            return existing.id, existing.display_name
+        partner = self.env.context.get('wof_vehicle_partner_id') or self.env.context.get('default_partner_id')
+        vehicle = self.create({'plate': plate, 'plate_country': country, 'partner_id': partner or False})
+        return vehicle.id, vehicle.display_name
+
     @api.depends('plate', 'manufacturer_id', 'model_id', 'year_id')
     def _compute_name(self):
         for vehicle in self:
@@ -177,9 +192,12 @@ class WofInstallationOrderVehicle(models.Model):
             return
         self.vehicle_plate = vehicle.plate
         self.vehicle_plate_country = vehicle.plate_country
+        # The order takes this car's data, empty ones included: a new car never
+        # keeps the make, model or size of the customer's previous car.
         for order_field, vehicle_field in VEHICLE_SPEC_FIELDS.items():
-            if vehicle[vehicle_field]:
-                self[order_field] = vehicle[vehicle_field]
+            if order_field == 'vehicle_plate_country':
+                continue
+            self[order_field] = vehicle[vehicle_field]
 
     def _wof_sync_vehicle(self):
         """Link the order to the customer's vehicle record, creating it or
