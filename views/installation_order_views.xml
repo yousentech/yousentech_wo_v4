@@ -596,8 +596,8 @@
                                     <group class="wof_car_fields">
                                         <field name="vehicle_id" string="من سيارات العميل"
                                                readonly="state not in ('draft', 'scheduled') or not partner_id"
-                                               options="{'no_open': True}"
-                                               context="{'default_partner_id': partner_id, 'wof_vehicle_partner_id': partner_id}"
+                                               options="{'no_open': True, 'no_quick_create': True}"
+                                               context="{'default_partner_id': partner_id, 'wof_vehicle_partner_id': partner_id, 'default_plate_country': vehicle_plate_country}"
                                                placeholder="اختر، أو اكتب لوحة سيارة جديدة"/>
                                         <field name="vehicle_manufacturer_id" readonly="state not in ('draft', 'scheduled')" options="{'no_create': True, 'no_open': True}" invisible="',manufacturer,' in wof_hidden_fields" required="',manufacturer,' in wof_required_fields"
                                                groups="!yousentech_wo_v4.group_wo_car_catalog"/>

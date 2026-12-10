@@ -73,6 +73,15 @@ class WofVehicle(models.Model):
     active = fields.Boolean(default=True)
 
     @api.model
+    def default_get(self, fields_list):
+        """«Create and edit» from the order: the typed text is the plate."""
+        values = super().default_get(fields_list)
+        typed = self.env.context.get('default_name')
+        if typed and 'plate' in fields_list and not values.get('plate'):
+            values['plate'] = normalize_plate(typed)
+        return values
+
+    @api.model
     def name_create(self, name):
         """«Create» in the order's car field: a new car of the order's customer with this plate.
         A plate already registered (same country) is that car: the order then takes it."""
@@ -198,6 +207,25 @@ class WofInstallationOrderVehicle(models.Model):
             if order_field == 'vehicle_plate_country':
                 continue
             self[order_field] = vehicle[vehicle_field]
+
+    @api.onchange('vehicle_plate', 'vehicle_plate_country')
+    def _onchange_wof_plate_other_car(self):
+        """A new plate while a car is chosen is another car: the registered car with that
+        plate, else a new car of the customer (created on save). The chosen car is never
+        renamed from the order (its plate is corrected from its own card)."""
+        vehicle = self.vehicle_id
+        plate = normalize_plate(self.vehicle_plate)
+        if not vehicle or not plate or (vehicle.plate == plate and vehicle.plate_country == self.vehicle_plate_country):
+            return
+        other = self.env['wof.vehicle'].search(
+            [('plate', '=', plate), ('plate_country', '=', self.vehicle_plate_country)], limit=1)
+        self.vehicle_id = other
+        if other:
+            self._onchange_wof_vehicle()
+            return
+        for order_field in VEHICLE_SPEC_FIELDS:
+            if order_field != 'vehicle_plate_country':
+                self[order_field] = False
 
     def _wof_sync_vehicle(self):
         """Link the order to the customer's vehicle record, creating it or

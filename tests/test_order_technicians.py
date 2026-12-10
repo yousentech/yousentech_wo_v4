@@ -289,6 +289,39 @@ class TestOrderTechnicians(TransactionCase):
         with self.assertRaises(ValidationError):
             Vehicle.name_create('   ')
 
+    def test_new_plate_on_a_chosen_car_is_another_car(self):
+        """Typing another plate while the customer's car is chosen never renames that car."""
+        size = self.env['wof.car.size'].search([], limit=1)
+        partner = self.root['res.partner'].create({'name': 'عميل اللوحة الجديدة'})
+        Order = self.env['wof.installation.order']
+        first = Order.create({'partner_id': partner.id, 'vehicle_plate': 'ASD 123', 'car_size_id': size.id,
+                              'vehicle_color_id': self.white.id}).vehicle_id
+        other_owner = self.root['res.partner'].create({'name': 'مالك آخر'})
+        known = Order.create({'partner_id': other_owner.id, 'vehicle_plate': 'KLD 9', 'car_size_id': size.id}).vehicle_id
+        form = Order.new({'partner_id': partner.id, 'vehicle_id': first.id})
+        form._onchange_wof_vehicle()
+        form.vehicle_plate = 'kl 55'
+        form._onchange_wof_plate_other_car()
+        self.assertFalse(form.vehicle_id)
+        self.assertFalse(form.vehicle_color_id)
+        self.assertFalse(form.car_size_id)
+        # A registered plate takes that car.
+        form.vehicle_id = first
+        form._onchange_wof_vehicle()
+        form.vehicle_plate = 'KLD 9'
+        form._onchange_wof_plate_other_car()
+        self.assertEqual(form.vehicle_id, known)
+        # Saved with the new plate: a new car for the customer, the first one untouched.
+        order = Order.create({'partner_id': partner.id, 'vehicle_plate': 'KL 55', 'car_size_id': size.id})
+        self.assertNotEqual(order.vehicle_id, first)
+        self.assertEqual(order.vehicle_id.partner_id, partner)
+        self.assertEqual((first.plate, first.color_id), ('ASD 123', self.white))
+        self.assertEqual(partner.wof_vehicle_ids, first | order.vehicle_id)
+        # «Create and edit»: the typed text is the plate of the new car.
+        defaults = self.env['wof.vehicle'].with_context(default_name='ksa 777', default_partner_id=partner.id) \
+            .default_get(['plate', 'partner_id'])
+        self.assertEqual((defaults['plate'], defaults['partner_id']), ('KSA 777', partner.id))
+
     def test_team_member_needs_a_role(self):
         with self.assertRaises(ValidationError):
             self.root['wof.team.member'].create({'employee_id': self.not_tech.id, 'company_id': self.company_a.id,
