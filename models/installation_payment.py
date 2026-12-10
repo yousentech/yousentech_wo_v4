@@ -33,49 +33,41 @@ class WofInstallationOrderPayment(models.Model):
         return True
 
     def _wof_user_payment_settings(self):
-        """The user's customer-payment journal settings for the order's branch
-        (yousentech_invoicing_payment_journal), when that module is installed."""
+        """The user's «Customer Payments» journal settings for the order's branch
+        (yousentech_invoicing_payment_journal, tab of the user form)."""
         company = self.company_id or self.env.company
-        user = self.env.user
-        if 'journals_ids' not in user._fields:
-            return None
-        return user.journals_ids.filtered(
+        return self.env.user.journals_ids.filtered(
             lambda rec: rec.company_id == company and rec.journal_type == 'payment_customer')
 
+    def _wof_branch_payment_journals(self):
+        """Bank / cash journals of the branch; an Odoo branch without its own uses its parent's."""
+        company = self.company_id or self.env.company
+        Journal = self.env['account.journal']
+        return Journal.search([('type', 'in', ('bank', 'cash')), ('company_id', '=', company.id)]) \
+            or Journal.search([('type', 'in', ('bank', 'cash')), ('company_id', 'in', company.parent_ids.ids)])
+
     def _wof_allowed_payment_journals(self):
-        """Bank / cash journals the user may receive on: the journals allowed in the
-        user's payment settings when defined, else every bank / cash journal of the
-        branch (the accounting access rules still apply)."""
+        """Journals the user may receive on, as yousentech_invoicing_payment_journal decides:
+        the user's allowed journals for the branch, else the branch's allowed
+        journals, else every bank / cash journal of the branch."""
         self.ensure_one()
         company = self.company_id or self.env.company
-        # The branch's journals; an Odoo branch without its own receives on its parent's.
-        journals = self.env['account.journal'].search([
-            ('type', 'in', ('bank', 'cash')), ('company_id', '=', company.id)]) \
-            or self.env['account.journal'].search([
-                ('type', 'in', ('bank', 'cash')), ('company_id', 'in', company.parent_ids.ids)])
+        journals = self._wof_branch_payment_journals()
         settings = self._wof_user_payment_settings()
-        if settings:
-            allowed = self.env['account.journal']
-            for name in ('journal_ids', 'allowed_journal_ids', 'default_journal_id'):
-                if name in settings._fields:
-                    allowed |= settings.mapped(name)
-            if allowed:
-                journals &= allowed
-        return journals
+        allowed = settings.allowed_journals or company.allowed_payment_sale_journals
+        if not allowed:
+            return journals
+        # The user's own default is always usable (when it is a journal of the branch).
+        return journals & (allowed | settings.default_journal_id)
 
     def _wof_default_payment_journal(self):
-        """User's default customer payment journal, else the company's, else the first allowed."""
+        """The user's default customer payment journal, else the branch's, else the first allowed."""
         self.ensure_one()
         company = self.company_id or self.env.company
         allowed = self._wof_allowed_payment_journals()
-        settings = self._wof_user_payment_settings()
-        if settings and 'default_journal_id' in settings._fields:
-            journal = settings.mapped('default_journal_id')[:1]
+        for journal in (self._wof_user_payment_settings().default_journal_id[:1], company.payment_sale_journal_id):
             if journal and journal in allowed:
                 return journal
-        if 'payment_sale_journal_id' in company._fields and company.payment_sale_journal_id \
-                and company.payment_sale_journal_id in allowed:
-            return company.payment_sale_journal_id
         return allowed[:1]
 
     def action_register_payment(self):

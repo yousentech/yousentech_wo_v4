@@ -12,3 +12,4 @@ from . import test_commission_ledger
 from . import test_commission_payout
 from . import test_stock_defaults
 from . import test_order_branch_scope
+from . import test_payment_journal_defaults
