@@ -64,7 +64,7 @@ class TestCommissionLedger(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل العمولة', 'mobile': '0500000099'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'COM 1', 'car_size_id': size.id, 'appointment_at': '2026-12-01',
+            'partner_id': partner.id, 'vehicle_plate': 'KZN 1', 'car_size_id': size.id, 'appointment_at': '2026-12-01',
         })
         self.env['wof.installation.order.line'].create({
             'order_id': order.id, 'service_type_id': self.activity.id,
@@ -321,7 +321,7 @@ class TestCommissionLedger(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل المنطقة', 'mobile': '0500000098'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'AREA 1', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
+            'partner_id': partner.id, 'vehicle_plate': 'ARE 1', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
         order.wof_add_services([{'film_id': self.film.id, 'part_id': area.id}])
         line = order.line_ids
         self.assertEqual(line.configured_commission, 30.0)
@@ -348,7 +348,7 @@ class TestCommissionLedger(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل المنطقة', 'mobile': '0500000097'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'AREA 2', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
+            'partner_id': partner.id, 'vehicle_plate': 'ARE 2', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
         order.wof_add_services([{'film_id': self.film.id, 'part_id': area.id}])
         line = order.line_ids
         parts = line.part_line_ids
@@ -370,7 +370,7 @@ class TestCommissionLedger(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل التكرار', 'mobile': '0500000096'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'AREA 3', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
+            'partner_id': partner.id, 'vehicle_plate': 'ARE 3', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
         order.wof_add_services([{'film_id': self.film.id, 'part_id': area.id}])
         with self.assertRaises(ValidationError):
             order.wof_add_services([{'film_id': self.film.id, 'part_id': kids[0].id}])
@@ -389,7 +389,7 @@ class TestCommissionLedger(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل التوزيع', 'mobile': '0500000095'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'AREA 4', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
+            'partner_id': partner.id, 'vehicle_plate': 'ARE 4', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
         order.wof_add_services([{'film_id': self.film.id, 'part_id': area.id}])
         line = order.line_ids
         front = line.part_line_ids.filtered(lambda rec: rec.part_id == kids[0])
@@ -421,7 +421,7 @@ class TestCommissionLedger(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل المستقلة', 'mobile': '0500000094'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'AREA 5', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
+            'partner_id': partner.id, 'vehicle_plate': 'ARE 5', 'car_size_id': size.id, 'appointment_at': '2026-12-01'})
         order.wof_add_services([{'film_id': self.film.id, 'part_id': area.id}])
         line = order.line_ids
         area_line = self.film.film_part_line_ids.filtered(lambda rec: rec.car_part_id == area)
@@ -574,7 +574,7 @@ class TestCommissionLedger(TransactionCase):
 
     def test_scenario_area_parts_partial_refund(self):
         """Per-part split (front 10 to Ahmed; rear 20 by weights 50/60), half returned: every share halved."""
-        order, kids = self.area_order('AREA 9', rear_rule='by_technician_ratio')
+        order, kids = self.area_order('ARE 9', rear_rule='by_technician_ratio')
         self.deliver(order)
         self.assertEqual(self.amounts(order), {'فني أحمد': 19.09, 'فني صالح': 10.91})
         invoice = self.invoice(order)

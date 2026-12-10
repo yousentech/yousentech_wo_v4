@@ -31,7 +31,7 @@
                     </div>
                     <div class="oe_title">
                         <label for="plate"/>
-                        <h1><field name="plate" widget="wof_plate"/></h1>
+                        <h1><field name="plate" widget="wof_plate" options="{'country_field': 'plate_country'}"/></h1>
                     </div>
                     <group>
                         <group string="السيارة">
@@ -41,6 +41,7 @@
                             <field name="color_id" options="{'no_create': True}"/>
                         </group>
                         <group string="الهوية والمالك">
+                            <field name="plate_country"/>
                             <field name="vin"/>
                             <field name="car_size_id" options="{'no_create': True}"/>
                             <field name="agency_id" options="{'no_create': True}"/>

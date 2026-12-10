@@ -70,7 +70,7 @@ class TestOrderBilling(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل الفوترة', 'mobile': '0500000003'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'BIL 1', 'car_size_id': size.id,
+            'partner_id': partner.id, 'vehicle_plate': 'BLL 1', 'car_size_id': size.id,
             'appointment_at': '2026-12-01',
         })
         self.env['wof.installation.order.line'].create({
@@ -246,7 +246,7 @@ class TestOrderBilling(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل الكتالوج', 'mobile': '0500000009'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'CAT 1', 'car_size_id': size.id,
+            'partner_id': partner.id, 'vehicle_plate': 'KAT 1', 'car_size_id': size.id,
         })
         catalog = order.wof_service_catalog()
         films = [film for act in catalog['activities'] for film in act['films']]
@@ -345,7 +345,7 @@ class TestOrderBilling(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل المنطقة', 'mobile': '0500000044'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'BIL 9', 'car_size_id': size.id,
+            'partner_id': partner.id, 'vehicle_plate': 'BLL 9', 'car_size_id': size.id,
         })
         order.wof_add_services([{'film_id': self.film.id, 'part_id': self.area.id}])
         line = order.line_ids

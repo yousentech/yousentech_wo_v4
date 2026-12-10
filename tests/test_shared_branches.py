@@ -81,7 +81,7 @@ class TestSharedBranches(TransactionCase):
         partner = self.env['res.partner'].create({'name': 'عميل مشترك', 'mobile': '0500000000'})
         size = self.main_env['wof.car.size'].search([], limit=1)
         order = self.main_env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'abc 123', 'car_size_id': size.id,
+            'partner_id': partner.id, 'vehicle_plate': 'abd 123', 'car_size_id': size.id,
         })
         self.assertEqual(order.company_id, self.main)
         # Another branch does not see it (record rule on the user's companies).

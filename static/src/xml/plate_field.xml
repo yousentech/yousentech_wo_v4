@@ -24,11 +24,18 @@
                         t-att-title="isReadonly ? value : 'تعديل اللوحة'">
                     <t t-call="yousentech_wo_v4.PlateDrawing"><t t-set="p" t-value="plate"/></t>
                 </button>
-                <span t-elif="value" class="wof_plate_text" t-esc="value"/>
+                <t t-elif="value">
+                    <span class="wof_plate_text" t-esc="value"/>
+                    <button t-if="!isReadonly" type="button" class="btn btn-sm btn-danger wof_plate_invalid" t-on-click="open"
+                            title="اختيار اللوحة من الشبكة">
+                        <i class="fa fa-exclamation-triangle me-1" title="تنبيه"/>ليست لوحة سعودية صحيحة — اخترها من الشبكة
+                    </button>
+                    <span t-else="" class="text-danger small ms-1"><i class="fa fa-exclamation-triangle" title="تنبيه"/> ليست لوحة سعودية صحيحة</span>
+                </t>
                 <button t-elif="!isReadonly" type="button" class="wof_plate_empty" t-on-click="open">
                     <i class="fa fa-hand-pointer-o" title="اختيار"/> اضغط لاختيار اللوحة
                 </button>
-                <button t-if="!isReadonly and value" type="button" class="wof_plate_edit" t-on-click="open" title="تعديل اللوحة">
+                <button t-if="!isReadonly and value and plate.valid" type="button" class="wof_plate_edit" t-on-click="open" title="تعديل اللوحة">
                     <i class="fa fa-pencil" title="تعديل"/>
                 </button>
             </t>

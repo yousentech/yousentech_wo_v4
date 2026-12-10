@@ -32,7 +32,7 @@ class TestOrderFields(TransactionCase):
         partner = root['res.partner'].create({'name': 'عميل الحقول', 'mobile': '0500000001'})
         size = env['wof.car.size'].search([], limit=1)
         cls.order = env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'ABC 1', 'car_size_id': size.id,
+            'partner_id': partner.id, 'vehicle_plate': 'ABD 1', 'car_size_id': size.id,
         })
 
     def set_state(self, key, state):

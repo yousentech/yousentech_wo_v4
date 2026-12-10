@@ -68,7 +68,7 @@ class TestOrderTechnicians(TransactionCase):
         partner = self.root['res.partner'].create({'name': 'عميل الفنيين', 'mobile': '0500000011'})
         size = self.env['wof.car.size'].search([], limit=1)
         order = self.env['wof.installation.order'].create({
-            'partner_id': partner.id, 'vehicle_plate': 'TEC 1', 'car_size_id': size.id,
+            'partner_id': partner.id, 'vehicle_plate': 'TED 1', 'car_size_id': size.id,
         })
         self.env['wof.installation.order.line'].create({
             'order_id': order.id, 'service_type_id': self.activity.id,
@@ -321,6 +321,42 @@ class TestOrderTechnicians(TransactionCase):
         defaults = self.env['wof.vehicle'].with_context(default_name='ksa 777', default_partner_id=partner.id) \
             .default_get(['plate', 'partner_id'])
         self.assertEqual((defaults['plate'], defaults['partner_id']), ('KSA 777', partner.id))
+
+    def test_saudi_plate_must_be_a_real_plate(self):
+        size = self.env['wof.car.size'].search([], limit=1)
+        partner = self.root['res.partner'].create({'name': 'عميل اللوحات'})
+        Order = self.env['wof.installation.order']
+        Vehicle = self.env['wof.vehicle']
+        for wrong in ('QWE', 'ABCD 12', 'AB 12345', 'QWE 123'):
+            with self.assertRaises(ValidationError, msg=wrong):
+                Order.create({'partner_id': partner.id, 'vehicle_plate': wrong, 'car_size_id': size.id})
+            with self.assertRaises(ValidationError, msg=wrong):
+                Vehicle.create({'plate': wrong, 'partner_id': partner.id})
+        # Typed without the space, digits first, or with the Arabic letters of the plate: stored the same way.
+        self.assertEqual(Order.create({'partner_id': partner.id, 'vehicle_plate': 'abj1234',
+                                       'car_size_id': size.id}).vehicle_plate, 'ABJ 1234')
+        self.assertEqual(Vehicle.create({'plate': 'ا س د ١٢٣'}).plate, 'ASD 123')
+        self.assertEqual(Vehicle.create({'plate': '55 kl'}).plate, 'KL 55')
+        order = Order.create({'partner_id': partner.id, 'vehicle_plate': 'KZN 7', 'car_size_id': size.id})
+        with self.assertRaises(ValidationError):
+            order.write({'vehicle_plate': 'QWE'})
+        # A car saved before plates were normalized is still the same car when chosen.
+        legacy = Vehicle.create({'plate': 'ABJ 4321', 'partner_id': partner.id})
+        self.env.cr.execute("UPDATE wof_vehicle SET plate = 'abj4321' WHERE id = %s", (legacy.id,))
+        legacy.invalidate_recordset()
+        form = Order.new({'partner_id': partner.id, 'vehicle_id': legacy.id})
+        form._onchange_wof_vehicle()
+        form._onchange_wof_plate_other_car()
+        self.assertEqual(form.vehicle_id, legacy)
+        # Other countries keep their own plates.
+        uae = Order.create({'partner_id': partner.id, 'vehicle_plate': 'qwe 99', 'vehicle_plate_country': 'AE',
+                            'car_size_id': size.id})
+        self.assertEqual(uae.vehicle_plate, 'QWE 99')
+        # «Create and edit» does not propose a text that is not a Saudi plate; «Create» refuses it.
+        self.assertFalse(Vehicle.with_context(default_name='QWE').default_get(['plate']).get('plate'))
+        self.assertEqual(Vehicle.with_context(default_name='ksa777').default_get(['plate'])['plate'], 'KSA 777')
+        with self.assertRaises(ValidationError):
+            Vehicle.with_context(default_partner_id=partner.id).name_create('QWE')
 
     def test_team_member_needs_a_role(self):
         with self.assertRaises(ValidationError):

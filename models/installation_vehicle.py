@@ -47,6 +47,37 @@ def normalize_plate(value):
     return re.sub(r'\s+', ' ', (value or '').strip().upper()) or False
 
 
+SAUDI_PLATE_RE = re.compile(r'^[%s]{1,3} \d{1,4}$' % ''.join(en for _ar, en in SAUDI_PLATE_LETTERS))
+_AR_TO_EN = {ar: en for ar, en in SAUDI_PLATE_LETTERS}
+_AR_TO_EN.update({'ه': 'H', 'أ': 'A', 'إ': 'A', 'آ': 'A', 'ي': 'V', 'ج': 'J'})
+_AR_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
+
+
+def normalize_saudi_plate(value):
+    """A Saudi plate as stored: Latin letters, a space, digits («ABJ 1234»).
+    Accepts «abj1234», «1234 ABJ» and the Arabic letters as read on the plate
+    («ا ب ح ١٢٣٤»). Returns the cleaned text, valid or not (see is_saudi_plate)."""
+    text = (value or '').replace('ـ', '').translate(_AR_DIGITS)
+    letters = ''.join(_AR_TO_EN.get(ch, ch.upper()) for ch in text if ch.isalpha())
+    digits = ''.join(ch for ch in text if ch.isdigit())
+    if not letters and not digits:
+        return False
+    return ' '.join(filter(None, [letters, digits]))
+
+
+def is_saudi_plate(value):
+    return bool(value and SAUDI_PLATE_RE.match(value))
+
+
+def clean_plate(value, country):
+    """Normalized plate for its country; a Saudi plate is converted to its stored form."""
+    return normalize_saudi_plate(value) if (country or 'SA') == 'SA' else normalize_plate(value)
+
+
+SAUDI_PLATE_HELP = ('اللوحة السعودية من 1 إلى 3 حروف من حروف اللوحات (ا ب ح د ر س ص ط ع ق ك ل م ن هـ و ى) '
+                     'ومن 1 إلى 4 أرقام. اخترها بالنقر من شبكة اللوحة.')
+
+
 class WofVehicle(models.Model):
     _name = 'wof.vehicle'
     _description = 'سيارة عميل'
@@ -78,17 +109,23 @@ class WofVehicle(models.Model):
         values = super().default_get(fields_list)
         typed = self.env.context.get('default_name')
         if typed and 'plate' in fields_list and not values.get('plate'):
-            values['plate'] = normalize_plate(typed)
+            country = values.get('plate_country') or self.env.context.get('default_plate_country') or 'SA'
+            plate = clean_plate(typed, country)
+            # A text that is not a Saudi plate is not proposed: the plate is chosen from its grid.
+            if country != 'SA' or is_saudi_plate(plate):
+                values['plate'] = plate
         return values
 
     @api.model
     def name_create(self, name):
         """«Create» in the order's car field: a new car of the order's customer with this plate.
         A plate already registered (same country) is that car: the order then takes it."""
-        plate = normalize_plate(name)
+        country = self.env.context.get('default_plate_country') or 'SA'
+        plate = clean_plate(name, country)
         if not plate:
             raise ValidationError(_('اكتب رقم لوحة السيارة الجديدة.'))
-        country = self.env.context.get('default_plate_country') or 'SA'
+        if country == 'SA' and not is_saudi_plate(plate):
+            raise ValidationError(_('«%s» ليست لوحة سعودية صحيحة. %s') % (name.strip(), _(SAUDI_PLATE_HELP)))
         existing = self.search([('plate', '=', plate), ('plate_country', '=', country)], limit=1)
         if existing:
             return existing.id, existing.display_name
@@ -110,7 +147,8 @@ class WofVehicle(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             if 'plate' in vals:
-                vals['plate'] = normalize_plate(vals['plate'])
+                vals['plate'] = clean_plate(vals['plate'], vals.get('plate_country')
+                                            or self.env.context.get('default_plate_country') or 'SA')
             if vals.get('vin'):
                 vals['vin'] = vals['vin'].strip().upper()
         vehicles = super().create(vals_list)
@@ -120,9 +158,16 @@ class WofVehicle(models.Model):
             })
         return vehicles
 
+    @api.constrains('plate', 'plate_country')
+    def _check_saudi_plate(self):
+        for vehicle in self:
+            if vehicle.plate and vehicle.plate_country == 'SA' and not is_saudi_plate(vehicle.plate):
+                raise ValidationError(_('«%s» ليست لوحة سعودية صحيحة. %s') % (vehicle.plate, _(SAUDI_PLATE_HELP)))
+
     def write(self, vals):
         if 'plate' in vals:
-            vals['plate'] = normalize_plate(vals['plate'])
+            country = vals.get('plate_country') or (self.plate_country if len(self) == 1 else None)
+            vals['plate'] = clean_plate(vals['plate'], country) if country else normalize_plate(vals['plate'])
         if vals.get('vin'):
             vals['vin'] = vals['vin'].strip().upper()
         if 'partner_id' in vals:
@@ -214,9 +259,10 @@ class WofInstallationOrderVehicle(models.Model):
         plate, else a new car of the customer (created on save). The chosen car is never
         renamed from the order (its plate is corrected from its own card)."""
         vehicle = self.vehicle_id
-        plate = normalize_plate(self.vehicle_plate)
-        if not vehicle or not plate or (vehicle.plate == plate and vehicle.plate_country == self.vehicle_plate_country):
-            return
+        plate = clean_plate(self.vehicle_plate, self.vehicle_plate_country)
+        if not vehicle or not plate or (vehicle.plate_country == self.vehicle_plate_country
+                                        and clean_plate(vehicle.plate, vehicle.plate_country) == plate):
+            return  # the same car (a plate saved before normalization is the same plate)
         other = self.env['wof.vehicle'].search(
             [('plate', '=', plate), ('plate_country', '=', self.vehicle_plate_country)], limit=1)
         self.vehicle_id = other
@@ -264,7 +310,7 @@ class WofInstallationOrderVehicle(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             if 'vehicle_plate' in vals:
-                vals['vehicle_plate'] = normalize_plate(vals['vehicle_plate'])
+                vals['vehicle_plate'] = clean_plate(vals['vehicle_plate'], vals.get('vehicle_plate_country') or 'SA')
         orders = super().create(vals_list)
         orders._wof_sync_vehicle()
         for order in orders:
@@ -272,9 +318,17 @@ class WofInstallationOrderVehicle(models.Model):
                 order.vehicle_id.owner_ids.filtered(lambda line: not line.order_id and not line.date_end).write({'order_id': order.id})
         return orders
 
+    @api.constrains('vehicle_plate', 'vehicle_plate_country')
+    def _check_saudi_plate(self):
+        for order in self:
+            if order.vehicle_plate and order.vehicle_plate_country == 'SA' and not is_saudi_plate(order.vehicle_plate):
+                raise ValidationError(_('«%s» ليست لوحة سعودية صحيحة. %s') % (order.vehicle_plate, _(SAUDI_PLATE_HELP)))
+
     def write(self, vals):
         if 'vehicle_plate' in vals:
-            vals['vehicle_plate'] = normalize_plate(vals['vehicle_plate'])
+            country = vals.get('vehicle_plate_country') or (self.vehicle_plate_country if len(self) == 1 else None)
+            vals['vehicle_plate'] = clean_plate(vals['vehicle_plate'], country) if country \
+                else normalize_plate(vals['vehicle_plate'])
         result = super().write(vals)
         watched = {'vehicle_plate', 'partner_id', 'vehicle_id'} | set(VEHICLE_SPEC_FIELDS)
         if watched & set(vals) and not self.env.context.get('wof_skip_vehicle_sync'):
