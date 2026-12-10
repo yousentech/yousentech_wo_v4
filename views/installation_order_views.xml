@@ -655,6 +655,13 @@
                                            readonly="sale_order_id" options="{'no_create': True, 'no_open': True}"/>
                                     <field name="stock_location_id" string="موقع المخزن" invisible="not wof_uses_stock"
                                            readonly="sale_order_id" options="{'no_create': True, 'no_open': True}"/>
+                                    <field name="wof_picking_type_domain" invisible="1"/>
+                                    <field name="wof_location_domain" invisible="1"/>
+                                    <field name="wof_stock_warning" invisible="1"/>
+                                    <div colspan="2" class="alert alert-warning mb-0 mt-2" role="alert" invisible="not wof_stock_warning or sale_order_id">
+                                        <i class="fa fa-exclamation-triangle me-1" title="تنبيه"/>
+                                        <field name="wof_stock_warning" nolabel="1" readonly="1"/>
+                                    </div>
                                 </group>
                             </div>
                         </section>

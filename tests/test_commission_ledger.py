@@ -12,6 +12,8 @@ class TestCommissionLedger(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         root = cls.root = cls.env
+        # Branch inventory defaults (yousentech_inventory_default): where the films are taken from.
+        root.company.default_warehouse_id = root['stock.warehouse'].search([('company_id', '=', root.company.id)], limit=1)
         groups = ['base.group_user', 'yousentech_wo_v4.group_wo_settings', 'yousentech_wo_v4.group_wo_manager',
                   'account.group_account_invoice', 'sales_team.group_sale_salesman_all_leads',
                   'stock.group_stock_user']

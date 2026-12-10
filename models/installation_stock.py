@@ -22,8 +22,9 @@ class WofInstallationOrderStock(models.Model):
     _inherit = 'wof.installation.order'
 
     def _wof_stock_warehouse(self):
-        """The user's default warehouse, else the company's (Odoo standard rule)."""
-        return self.env.user.with_company(self.company_id or self.env.company)._get_default_warehouse_id()
+        """Warehouse of the order's operation type, else the inventory defaults' one."""
+        return self.picking_type_id.warehouse_id \
+            or self._wof_inventory_defaults(self.company_id or self.env.company)['warehouse']
 
     @api.model
     def _wof_negative_blocked(self):
@@ -66,6 +67,7 @@ class WofInstallationOrderStock(models.Model):
         if missing:
             raise ValidationError(_('حدد الصنف المخزني للخدمات التالية: %s.') % '، '.join(
                 missing.mapped(lambda rec: '%s / %s' % (rec.film_category_id.name, rec.car_part_id.name))))
+        self._wof_check_stock_place()
         if not self._wof_negative_blocked():
             return
         shortages = self._wof_stock_shortages()

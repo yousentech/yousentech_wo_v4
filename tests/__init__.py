@@ -10,3 +10,4 @@ from . import test_order_technicians
 from . import test_setup_usage
 from . import test_commission_ledger
 from . import test_commission_payout
+from . import test_stock_defaults

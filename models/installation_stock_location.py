@@ -1,37 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Where the film is taken from: stock location and operation type of the delivery.
+"""Where the film is taken from: operation type and stock location of the delivery.
 
-Defaults, first match wins:
-1. the user's defaults for the branch (user form, tab «مركز العناية»);
-2. the branch warehouse: its delivery operation type and that type's source
-   location.
-The order keeps both, so the availability check, its message and the delivery
-use the same place. Changing them is allowed until the sale order exists.
+The defaults come from the module «yousentech_inventory_default», first match wins:
+1. the user's inventory defaults for the order's branch, operation «Sales»
+   (user form, tab «Inventory Defaults»);
+2. the branch defaults (company form, tab «Inventory Defaults»).
+Each level gives the allowed warehouses (the choice domain), the default
+warehouse and the sales operation type. Nothing configured at either level:
+the order shows a warning and is not delivered until a place is chosen, so a
+film is never taken from a wrong place. The order keeps both, so the
+availability check, its message and the delivery use the same place.
 """
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
-
-
-class ResUsersWofStock(models.Model):
-    _inherit = 'res.users'
-
-    wof_stock_location_id = fields.Many2one(
-        'stock.location', string='موقع المخزن الافتراضي (مركز العناية)', company_dependent=True,
-        domain="[('usage', '=', 'internal')]",
-        help='يُقترح في أوامر التركيب لهذا المستخدم في الفرع الحالي.')
-    wof_picking_type_id = fields.Many2one(
-        'stock.picking.type', string='نوع الشحنة الافتراضي (مركز العناية)', company_dependent=True,
-        domain="[('code', '=', 'outgoing')]",
-        help='نوع عملية التسليم المستخدم لصرف الأفلام في أوامر هذا المستخدم بالفرع الحالي.')
-
-    @property
-    def SELF_WRITEABLE_FIELDS(self):
-        return super().SELF_WRITEABLE_FIELDS + ['wof_stock_location_id', 'wof_picking_type_id']
-
-    @property
-    def SELF_READABLE_FIELDS(self):
-        return super().SELF_READABLE_FIELDS + ['wof_stock_location_id', 'wof_picking_type_id']
 
 
 class WofOrderStockLocation(models.Model):
@@ -39,12 +21,18 @@ class WofOrderStockLocation(models.Model):
 
     picking_type_id = fields.Many2one(
         'stock.picking.type', string='نوع الشحنة', check_company=True,
-        domain="[('code', '=', 'outgoing'), ('company_id', '=', company_id)]",
+        domain="wof_picking_type_domain",
         compute='_compute_wof_stock_place', store=True, readonly=False, precompute=True)
     stock_location_id = fields.Many2one(
         'stock.location', string='موقع المخزن', check_company=True,
-        domain="[('usage', '=', 'internal'), ('company_id', '=', company_id)]",
+        domain="wof_location_domain",
         compute='_compute_wof_stock_place', store=True, readonly=False, precompute=True)
+    wof_picking_type_domain = fields.Binary(compute='_compute_wof_stock_domains')
+    wof_location_domain = fields.Binary(compute='_compute_wof_stock_domains')
+    wof_stock_defaults_source = fields.Selection(
+        [('user', 'افتراضيات المستخدم'), ('company', 'افتراضيات الفرع'), ('none', 'غير مهيأة')],
+        string='مصدر افتراضيات المخزون', compute='_compute_wof_stock_domains')
+    wof_stock_warning = fields.Char(compute='_compute_wof_stock_domains')
 
     wof_uses_stock = fields.Boolean(string='يصرف من المخزون', compute='_compute_wof_uses_stock')
 
@@ -53,25 +41,109 @@ class WofOrderStockLocation(models.Model):
         for order in self:
             order.wof_uses_stock = any(order.line_ids.mapped('film_uses_inventory'))
 
+    # ------------------------------------------------------------ defaults
+    @api.model
+    def _wof_inventory_defaults(self, company):
+        """{'source', 'warehouses' (allowed, empty = any of the branch), 'warehouse', 'picking_type'}."""
+        Warehouse = self.env['stock.warehouse']
+        PickingType = self.env['stock.picking.type']
+        result = {'source': 'none', 'warehouses': Warehouse, 'warehouse': Warehouse, 'picking_type': PickingType}
+        if not company:
+            return result
+        config = self.env['res.user.inventory.config'].search([
+            ('user_id', '=', self.env.uid), ('company_id', '=', company.id), ('operation_type', '=', 'outgoing')],
+            limit=1)
+        if config and (config.allowed_warehouse_ids or config.default_warehouse_id or config.picking_type_id):
+            result.update(source='user', warehouses=config.allowed_warehouse_ids,
+                          warehouse=config.default_warehouse_id, picking_type=config.picking_type_id)
+        elif company.allowed_warehouse_ids or company.default_warehouse_id or company.sale_picking_type_id:
+            result.update(source='company', warehouses=company.allowed_warehouse_ids,
+                          warehouse=company.default_warehouse_id, picking_type=company.sale_picking_type_id)
+        warehouses = result['warehouses'].filtered(lambda rec: rec.company_id == company)
+        result['warehouses'] = warehouses
+
+        def allowed(warehouse):
+            return warehouse and warehouse.company_id == company and (not warehouses or warehouse in warehouses)
+
+        ptype = result['picking_type']
+        if ptype and (ptype.code != 'outgoing' or ptype.company_id != company or not allowed(ptype.warehouse_id)):
+            ptype = PickingType
+        warehouse = result['warehouse'] if allowed(result['warehouse']) else Warehouse
+        if not warehouse and ptype:
+            warehouse = ptype.warehouse_id
+        if not ptype and warehouse:
+            ptype = warehouse.out_type_id if warehouse.out_type_id.company_id == company else PickingType
+        if ptype and warehouse and ptype.warehouse_id != warehouse:
+            ptype = warehouse.out_type_id  # the operation type follows the default warehouse
+        result.update(warehouse=warehouse, picking_type=ptype)
+        return result
+
+    @api.model
+    def _wof_place_location(self, ptype):
+        """Stock location of an operation type: its source location, else its warehouse stock."""
+        return ptype.default_location_src_id or ptype.warehouse_id.lot_stock_id if ptype \
+            else self.env['stock.location']
+
     @api.depends('company_id')
     def _compute_wof_stock_place(self):
         for order in self:
             if order.sale_order_id:
                 continue
+            defaults = order._wof_inventory_defaults(order.company_id or self.env.company)
+            order.picking_type_id = defaults['picking_type']
+            order.stock_location_id = order._wof_place_location(defaults['picking_type'])
+
+    @api.depends('company_id', 'picking_type_id', 'stock_location_id', 'line_ids.film_uses_inventory')
+    def _compute_wof_stock_domains(self):
+        for order in self:
             company = order.company_id or self.env.company
-            user = self.env.user.with_company(company)
-            ptype = user.wof_picking_type_id
-            if ptype and ptype.company_id != company:
-                ptype = self.env['stock.picking.type']
-            if not ptype:
-                warehouse = user._get_default_warehouse_id()
-                ptype = warehouse.out_type_id if warehouse and warehouse.company_id == company else ptype
-            location = user.wof_stock_location_id
-            if location and location.company_id != company:
-                location = self.env['stock.location']
-            order.picking_type_id = ptype
-            order.stock_location_id = location or ptype.default_location_src_id \
-                or (ptype.warehouse_id.lot_stock_id if ptype else False)
+            defaults = order._wof_inventory_defaults(company)
+            ptype_domain = [('code', '=', 'outgoing'), ('company_id', '=', company.id)]
+            if defaults['warehouses']:
+                ptype_domain.append(('warehouse_id', 'in', defaults['warehouses'].ids))
+            order.wof_picking_type_domain = ptype_domain
+            warehouse = order.picking_type_id.warehouse_id
+            order.wof_location_domain = [('usage', '=', 'internal'), ('company_id', '=', company.id)] + (
+                [('id', 'child_of', warehouse.view_location_id.id)] if warehouse else [('id', '=', 0)])
+            order.wof_stock_defaults_source = defaults['source']
+            order.wof_stock_warning = order._wof_stock_place_problem(defaults) if order.wof_uses_stock else False
+
+    def _wof_stock_place_problem(self, defaults=None):
+        """Why the film cannot be taken from the chosen place (False when it can)."""
+        self.ensure_one()
+        company = self.company_id or self.env.company
+        defaults = defaults or self._wof_inventory_defaults(company)
+        ptype, location = self.picking_type_id, self.stock_location_id
+        if not ptype or not location:
+            if defaults['source'] == 'none':
+                return _('لا توجد افتراضيات مخزون للمبيعات لك ولا للفرع «%s». حدد نوع الشحنة وموقع المخزن، '
+                         'أو هيّئها في المستخدم أو الشركة (تبويب «Inventory Defaults»).') % company.name
+            return _('حدد نوع الشحنة وموقع المخزن الذي تُصرف منه الأفلام.')
+        if ptype.code != 'outgoing' or ptype.company_id != company:
+            return _('نوع الشحنة «%s» ليس تسليمًا لفرع «%s».') % (ptype.display_name, company.name)
+        if defaults['warehouses'] and ptype.warehouse_id not in defaults['warehouses']:
+            return _('المستودع «%s» غير مسموح لك في هذا الفرع. المسموح: %s.') % (
+                ptype.warehouse_id.name, '، '.join(defaults['warehouses'].mapped('name')))
+        warehouse = ptype.warehouse_id
+        if location.usage != 'internal' or (warehouse and not location._child_of(warehouse.view_location_id)):
+            return _('الموقع «%s» ليس من مستودع نوع الشحنة «%s».') % (
+                location.complete_name, warehouse.name or ptype.display_name)
+        return False
+
+    def _wof_check_stock_place(self):
+        """Never deliver a film from a wrong place."""
+        for order in self.filtered('wof_uses_stock'):
+            problem = order._wof_stock_place_problem()
+            if problem:
+                raise ValidationError(problem)
+
+    @api.onchange('picking_type_id')
+    def _onchange_wof_picking_type(self):
+        if self.picking_type_id and self.stock_location_id != self._wof_place_location(self.picking_type_id):
+            warehouse = self.picking_type_id.warehouse_id
+            if not self.stock_location_id or not warehouse \
+                    or not self.stock_location_id._child_of(warehouse.view_location_id):
+                self.stock_location_id = self._wof_place_location(self.picking_type_id)
 
     @api.model
     def _wof_can_read_stock(self):
@@ -133,8 +205,7 @@ class WofOrderStockLocation(models.Model):
                 picking.action_assign()
 
     def _wof_sale_warehouse(self):
-        location = self._wof_stock_location()
-        return location.warehouse_id or self.picking_type_id.warehouse_id
+        return self.picking_type_id.warehouse_id or self._wof_stock_location().warehouse_id
 
     def _wof_stock_diagnosis(self, sale=None):
         """Lines explaining the stock of the order's products where the check looks."""
@@ -167,6 +238,8 @@ class WofOrderStockLocation(models.Model):
         return lines
 
     def _wof_ensure_sale_order(self):
+        if not self.sale_order_id:
+            self._wof_check_stock_place()
         warehouse = self._wof_sale_warehouse()
         try:
             with self.env.cr.savepoint():

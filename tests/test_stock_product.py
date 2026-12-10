@@ -14,6 +14,7 @@ class TestStockProduct(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         root = cls.root = cls.env
+        root.company.default_warehouse_id = root['stock.warehouse'].search([('company_id', '=', root.company.id)], limit=1)
         groups = ['base.group_user', 'yousentech_wo_v4.group_wo_settings',
                   'yousentech_wo_v4.group_wo_manager', 'stock.group_stock_user']
         user = root['res.users'].with_context(no_reset_password=True).create({

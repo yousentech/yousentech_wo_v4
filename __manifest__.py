@@ -1,11 +1,12 @@
 {
     'name': 'Yousentech Car Care',
-    'version': '17.0.4.0.133',
+    'version': '17.0.4.0.134',
     'summary': 'Self-service setup and installation orders for car care centers',
     'description': 'Foundation, self-service setup and installation order workflow for car care operations.',
     'category': 'Services',
     'author': 'Yousentech Team',
-    'depends': ['base', 'mail', 'product', 'account', 'sale', 'stock', 'sale_stock', 'hr', 'yousentech_invoicing_saleman'],
+    'depends': ['base', 'mail', 'product', 'account', 'sale', 'stock', 'sale_stock', 'hr', 'yousentech_invoicing_saleman',
+                'yousentech_inventory_default'],
     'data': [
         'security/security.xml',
         'security/ir.model.access.csv',
@@ -41,7 +42,6 @@
         'views/installation_order_tint_policy_view.xml',
         'views/team_views.xml',
         'report/installation_order_report.xml',
-        'views/res_users_views.xml',
         'views/technician_task_views.xml',
         'views/technician_commission_views.xml',
         'views/commission_payout_views.xml',
