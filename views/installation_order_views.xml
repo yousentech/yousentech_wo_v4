@@ -1265,6 +1265,7 @@
                     <field name="line_ids" invisible="not split" nolabel="1">
                         <tree editable="bottom">
                             <field name="currency_id" column_invisible="True"/>
+                            <field name="allowed_journal_ids" column_invisible="True"/>
                             <field name="journal_id" options="{'no_create': True, 'no_open': True}"
                                    domain="[('id', 'in', parent.allowed_journal_ids)]"/>
                             <field name="amount" sum="المجموع"/>
