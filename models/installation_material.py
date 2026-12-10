@@ -26,6 +26,7 @@ class WofInstallationMaterialLine(models.Model):
     product_id = fields.Many2one(
         'product.product', string="المادة", required=True,
         ondelete='restrict', check_company=True, index=True,
+        domain="['|', ('company_id', '=', False), ('company_id', 'parent_of', company_id)]",
     )
     quantity = fields.Float(string="الكمية المستخدمة", required=True, default=1.0)
     uom_id = fields.Many2one(

@@ -27,7 +27,8 @@ class WofInstallationOrderLinePart(models.Model):
     sequence = fields.Integer(default=10)
     part_id = fields.Many2one('wof.car.parts', string='الجزء', required=True, ondelete='restrict')
     grade_id = fields.Many2one('wof.film.category.lines', string='الدرجة', ondelete='restrict')
-    product_id = fields.Many2one('product.product', string='الصنف المخزني', ondelete='restrict')
+    product_id = fields.Many2one('product.product', string='الصنف المخزني', ondelete='restrict',
+                                 domain="['|', ('company_id', '=', False), ('company_id', 'parent_of', company_id)]")
     product_qty = fields.Float(string='الكمية', default=0.0, digits='Product Unit of Measure')
     technician_ids = fields.Many2many('hr.employee', 'wof_order_line_part_technician_rel', 'part_line_id',
                                       'employee_id', string='الفنيون', copy=False)

@@ -500,7 +500,8 @@ class WofInstallationOrder(models.Model):
             vals.update({
                 'active': True,
                 'company_id': company.id,
-                'name': self.env['ir.sequence'].next_by_code(
+                # The branch's own sequence when it has one.
+                'name': self.env['ir.sequence'].with_company(company).next_by_code(
                     'wof.installation.order'
                 ) or _('جديد'),
                 'state': 'draft',

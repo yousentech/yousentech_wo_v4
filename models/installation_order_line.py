@@ -69,6 +69,7 @@ class WofInstallationOrderLine(models.Model):
     film_product_id = fields.Many2one(
         'product.product', string="منتج الفيلم",
         ondelete='restrict', check_company=True,
+        domain="['|', ('company_id', '=', False), ('company_id', 'parent_of', company_id)]",
     )
     quantity = fields.Float(string="الكمية", required=True, default=1.0)
 

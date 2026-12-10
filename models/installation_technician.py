@@ -185,15 +185,14 @@ class WofInstallationOrderTeam(models.Model):
             order.salesman_candidate_ids = order._wof_branch_salesmen(order.company_id)
 
     @api.model
-    def _wof_default_salesman(self):
+    def _wof_default_salesman(self, company=None):
+        """The user's salesman in the order's branch (never one of another branch)."""
+        company = company or self.env.company
         uid = self.env.user.id
-        for salesman_id, user_id in self._wof_branch_salesman_users(self.env.company).items():
+        for salesman_id, user_id in self._wof_branch_salesman_users(company).items():
             if user_id == uid:
                 return self.env['salesman'].browse(salesman_id)
-        self.env.cr.execute(
-            "SELECT id FROM salesman WHERE sale_user = %s AND company_id = ANY(%s) ORDER BY id LIMIT 1",
-            (uid, self.env.companies.ids))
-        return self.env['salesman'].browse([row[0] for row in self.env.cr.fetchall()])
+        return self.env['salesman']
 
     def _wof_salesman_user(self):
         """User of the order salesman, whatever the company switcher shows."""
@@ -207,9 +206,10 @@ class WofInstallationOrderTeam(models.Model):
         return Users.browse(row[0]) if row and row[0] else Users
 
     @api.model
-    def _wof_default_advisor(self):
-        employees = self.env.user.employee_ids
-        return employees.filtered(lambda emp: emp.company_id == self.env.company)[:1] or employees[:1]
+    def _wof_default_advisor(self, company=None):
+        """The user's employee in the order's branch (never one of another branch)."""
+        company = company or self.env.company
+        return self.env.user.employee_ids.filtered(lambda emp: emp.company_id == company)[:1]
 
     # --------------------------------------------------------------- people
     def _wof_is_assigned_technician(self, user=None):
@@ -227,17 +227,18 @@ class WofInstallationOrderTeam(models.Model):
             if vals.get('supervisor_id') and vals['supervisor_id'] not in \
                     self.env['wof.team.member']._wof_employees(company, 'supervisor').ids:
                 raise ValidationError(_('مشرف التشغيل يجب أن يكون مشرفًا في فريق التركيب لفرع الأمر.'))
-            if vals.get('salesperson_id') and vals['salesperson_id'] != self._wof_default_salesman().id \
-                    and vals['salesperson_id'] not in order._wof_branch_salesmen(company).ids:
+            if vals.get('salesperson_id') and vals['salesperson_id'] not in order._wof_branch_salesmen(company).ids:
                 raise ValidationError(_('المندوب المختار غير مسند لفرع هذا الأمر.'))
 
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            company = self.env['res.company'].browse(vals.get('company_id')) if vals.get('company_id') \
+                else self.env.company
             if 'advisor_id' not in vals:
-                vals['advisor_id'] = self._wof_default_advisor().id
+                vals['advisor_id'] = self._wof_default_advisor(company).id
             if 'salesperson_id' not in vals or not self._wof_can_change_salesman():
-                vals['salesperson_id'] = self._wof_default_salesman().id
+                vals['salesperson_id'] = self._wof_default_salesman(company).id
         orders = super().create(vals_list)
         for order, vals in zip(orders, vals_list):
             order._wof_check_people(vals)
@@ -254,9 +255,10 @@ class WofInstallationOrderTeam(models.Model):
                 self[key] = False
         if self.salesperson_id and self.salesperson_id not in self._wof_branch_salesmen(company):
             self.salesperson_id = False
+        if not self.salesperson_id:
+            self.salesperson_id = self._wof_default_salesman(company)
         if not self.advisor_id:
-            employees = self.env.user.employee_ids
-            self.advisor_id = employees.filtered(lambda emp: emp.company_id == company)[:1]
+            self.advisor_id = self._wof_default_advisor(company)
 
     def _wof_can_change_salesman(self):
         return self.env.user.has_group('yousentech_invoicing_saleman.allow_modify_salesman')

@@ -48,8 +48,11 @@ class WofInstallationOrderPayment(models.Model):
         branch (the accounting access rules still apply)."""
         self.ensure_one()
         company = self.company_id or self.env.company
+        # The branch's journals; an Odoo branch without its own receives on its parent's.
         journals = self.env['account.journal'].search([
-            ('type', 'in', ('bank', 'cash')), ('company_id', '=', company.id)])
+            ('type', 'in', ('bank', 'cash')), ('company_id', '=', company.id)]) \
+            or self.env['account.journal'].search([
+                ('type', 'in', ('bank', 'cash')), ('company_id', 'in', company.parent_ids.ids)])
         settings = self._wof_user_payment_settings()
         if settings:
             allowed = self.env['account.journal']
