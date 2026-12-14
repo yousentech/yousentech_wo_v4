@@ -152,3 +152,8 @@ access_commission_payout_line_confirm,commission.payout.line.confirm,model_wof_c
 access_commission_payout_line_accountant,commission.payout.line.accountant,model_wof_commission_payout_line,account.group_account_invoice,1,0,0,0
 access_commission_payout_cancel_manager,commission.payout.cancel.manager,model_wof_commission_payout_cancel_wizard,yousentech_wo_v4.group_wo_commission_payout,1,1,1,1
 access_technician_commission_payout_group,technician.commission.payout.group,model_wof_technician_commission,yousentech_wo_v4.group_wo_commission_payout,1,0,0,0
+access_wof_warranty_employee,wof.warranty employee,model_wof_warranty,group_wo_employee,1,1,1,0
+access_wof_warranty_line_employee,wof.warranty.line employee,model_wof_warranty_line,group_wo_employee,1,1,1,0
+access_wof_warranty_event_employee,wof.warranty.event employee,model_wof_warranty_event,group_wo_employee,1,0,1,0
+access_wof_warranty_duration_log_employee,wof.warranty.duration.log employee,model_wof_warranty_duration_log,group_wo_employee,1,0,1,0
+access_wof_warranty_setting_log_employee,wof.warranty.setting.log employee,model_wof_warranty_setting_log,group_wo_employee,1,0,1,0

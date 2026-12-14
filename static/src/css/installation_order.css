@@ -236,6 +236,7 @@
 .o_form_view.wof_order_form .wof_steps:has(input[value="execution"]:checked) .wof_sec_execution,
 .o_form_view.wof_order_form .wof_steps:has(input[value="quality_delivery"]:checked) .wof_sec_quality_delivery,
 .o_form_view.wof_order_form .wof_steps:has(input[value="billing"]:checked) .wof_sec_billing,
+.o_form_view.wof_order_form .wof_steps:has(input[value="warranty"]:checked) .wof_sec_warranty,
 .o_form_view.wof_order_form .wof_steps:has(input[value="attachments"]:checked) .wof_sec_attachments,
 .o_form_view.wof_order_form .wof_steps:has(input[value="extras"]:checked) .wof_sec_extras,
 .o_form_view.wof_order_form .wof_steps:has(input[value="timeline"]:checked) .wof_sec_timeline,

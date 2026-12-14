@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <!-- ================================================= order: warranty periods -->
+    <record id="view_wof_installation_order_line_warranty_tree" model="ir.ui.view">
+        <field name="name">wof.installation.order.line.warranty.tree</field>
+        <field name="model">wof.installation.order.line</field>
+        <field name="arch" type="xml">
+            <tree string="مدة ضمان الخدمات" editable="bottom" create="0" delete="0"
+                  decoration-muted="warranty_period == 0" decoration-info="warranty_custom">
+                <field name="company_id" column_invisible="True"/>
+                <field name="order_id" column_invisible="True"/>
+                <field name="available_car_part_ids" column_invisible="True"/>
+                <field name="service_type_id" column_invisible="True"/>
+                <field name="warranty_can_edit" column_invisible="True"/>
+                <field name="warranty_period" column_invisible="True"/>
+                <field name="car_part_id" string="الخدمة" readonly="1"/>
+                <field name="film_category_id" string="الفيلم" readonly="1"/>
+                <field name="warranty_default_label" string="الافتراضية" readonly="1"/>
+                <field name="warranty_custom" string="مدة خاصة" widget="boolean_toggle" readonly="not warranty_can_edit"/>
+                <field name="warranty_custom_period" string="المدة" readonly="not warranty_custom or not warranty_can_edit"
+                       invisible="not warranty_custom"/>
+                <field name="warranty_custom_unit" string="الوحدة" readonly="not warranty_custom or not warranty_can_edit"
+                       invisible="not warranty_custom" required="warranty_custom"/>
+                <field name="warranty_label" string="المعتمدة" readonly="1"/>
+                <field name="warranty_source" string="المصدر" readonly="1" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_wof_warranty_duration_log_tree" model="ir.ui.view">
+        <field name="name">wof.warranty.duration.log.tree</field>
+        <field name="model">wof.warranty.duration.log</field>
+        <field name="arch" type="xml">
+            <tree string="تغييرات مدة الضمان" create="0" edit="0" delete="0">
+                <field name="changed_at"/>
+                <field name="scope"/>
+                <field name="film_id" optional="show"/>
+                <field name="car_part_id"/>
+                <field name="order_id" optional="hide"/>
+                <field name="old_value"/>
+                <field name="new_value"/>
+                <field name="user_id"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_wof_warranty_setting_log_tree" model="ir.ui.view">
+        <field name="name">wof.warranty.setting.log.tree</field>
+        <field name="model">wof.warranty.setting.log</field>
+        <field name="arch" type="xml">
+            <tree string="سجل تغييرات إعدادات الضمان" create="0" edit="0" delete="0">
+                <field name="changed_at"/>
+                <field name="setting"/>
+                <field name="old_value"/>
+                <field name="new_value"/>
+                <field name="user_id"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- ================================================= events -->
+    <record id="view_wof_warranty_event_tree" model="ir.ui.view">
+        <field name="name">wof.warranty.event.tree</field>
+        <field name="model">wof.warranty.event</field>
+        <field name="arch" type="xml">
+            <tree string="أحداث الضمان" create="0" edit="0" delete="0"
+                  decoration-danger="event_type == 'cancel'" decoration-muted="event_type == 'expire'"
+                  decoration-info="event_type in ('replace', 'restore')">
+                <field name="occurred_at"/>
+                <field name="event_type"/>
+                <field name="warranty_id" optional="hide"/>
+                <field name="line_id"/>
+                <field name="note"/>
+                <field name="user_id"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- ================================================= lines -->
+    <record id="view_wof_warranty_line_tree" model="ir.ui.view">
+        <field name="name">wof.warranty.line.tree</field>
+        <field name="model">wof.warranty.line</field>
+        <field name="arch" type="xml">
+            <tree string="سطور الضمان" create="0" edit="0" delete="0"
+                  decoration-success="state == 'active'" decoration-warning="state == 'expired'"
+                  decoration-info="state == 'replaced'" decoration-muted="state == 'cancelled'">
+                <field name="service_label"/>
+                <field name="film_category_id"/>
+                <field name="warranty_id"/>
+                <field name="vehicle_id" optional="show"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="period_label"/>
+                <field name="date_start"/>
+                <field name="date_end"/>
+                <field name="days_left" optional="hide"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'active'" decoration-warning="state == 'expired'"
+                       decoration-info="state == 'replaced'" decoration-muted="state == 'cancelled'"/>
+                <field name="replaced_by_id" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_wof_warranty_line_form" model="ir.ui.view">
+        <field name="name">wof.warranty.line.form</field>
+        <field name="model">wof.warranty.line</field>
+        <field name="arch" type="xml">
+            <form string="سطر ضمان" create="0" edit="0" delete="0">
+                <header>
+                    <field name="state" widget="statusbar" statusbar_visible="active,expired"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h2><field name="service_label"/></h2></div>
+                    <group>
+                        <group string="الضمان">
+                            <field name="warranty_id"/>
+                            <field name="film_category_id"/>
+                            <field name="product_id" invisible="not product_id"/>
+                            <field name="period_label"/>
+                            <field name="date_start"/>
+                            <field name="date_end"/>
+                            <field name="days_left" invisible="state != 'active'"/>
+                        </group>
+                        <group string="السيارة">
+                            <field name="vehicle_id"/>
+                            <field name="partner_id"/>
+                            <field name="order_id"/>
+                            <field name="replaced_by_id" invisible="not replaced_by_id"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_wof_warranty_line_search" model="ir.ui.view">
+        <field name="name">wof.warranty.line.search</field>
+        <field name="model">wof.warranty.line</field>
+        <field name="arch" type="xml">
+            <search string="سطور الضمان">
+                <field name="vehicle_id"/>
+                <field name="partner_id"/>
+                <field name="warranty_id"/>
+                <field name="car_part_id"/>
+                <field name="film_category_id"/>
+                <filter name="active_lines" string="سارية" domain="[('state', '=', 'active')]"/>
+                <filter name="expiring" string="تنتهي خلال 90 يوم"
+                        domain="[('state', '=', 'active'), ('date_end', '&lt;=', (context_today() + relativedelta(days=90)).strftime('%Y-%m-%d'))]"/>
+                <filter name="expired" string="منتهية" domain="[('state', '=', 'expired')]"/>
+                <filter name="replaced" string="مستبدلة" domain="[('state', '=', 'replaced')]"/>
+                <separator/>
+                <filter name="group_state" string="الحالة" context="{'group_by': 'state'}"/>
+                <filter name="group_vehicle" string="السيارة" context="{'group_by': 'vehicle_id'}"/>
+                <filter name="group_film" string="الفيلم" context="{'group_by': 'film_category_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_wof_warranty_lines" model="ir.actions.act_window">
+        <field name="name">ضمانات السيارات</field>
+        <field name="res_model">wof.warranty.line</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_active_lines': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">لا توجد ضمانات بعد</p>
+            <p>يصدر الضمان تلقائيًا عند تسليم السيارة، بسطر لكل خدمة وجزء عليه ضمان.</p>
+        </field>
+    </record>
+
+    <!-- ================================================= certificate -->
+    <record id="view_wof_warranty_tree" model="ir.ui.view">
+        <field name="name">wof.warranty.tree</field>
+        <field name="model">wof.warranty</field>
+        <field name="arch" type="xml">
+            <tree string="شهادات الضمان" create="0" edit="0" delete="0" decoration-muted="state == 'cancelled'">
+                <field name="company_id" column_invisible="True"/>
+                <field name="name"/>
+                <field name="issue_date"/>
+                <field name="partner_id"/>
+                <field name="vehicle_plate"/>
+                <field name="order_id"/>
+                <field name="active_count"/>
+                <field name="next_end"/>
+                <field name="state" widget="badge" decoration-success="state == 'active'" decoration-muted="state == 'cancelled'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_wof_warranty_form" model="ir.ui.view">
+        <field name="name">wof.warranty.form</field>
+        <field name="model">wof.warranty</field>
+        <field name="arch" type="xml">
+            <form string="شهادة ضمان" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_print_certificate" type="object" string="طباعة الشهادة" icon="fa-print"
+                            class="btn-primary" invisible="state == 'cancelled'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_vehicle_lines" type="object" class="oe_stat_button" icon="fa-car"
+                                invisible="not vehicle_id">
+                            <div class="o_stat_info"><span class="o_stat_text">ملف ضمانات السيارة</span></div>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <span class="text-muted">شهادة ضمان</span>
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <div class="alert alert-secondary" role="alert" invisible="state != 'cancelled'">
+                        <field name="cancel_reason"/>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id"/>
+                            <field name="vehicle_id"/>
+                            <field name="vehicle_plate"/>
+                        </group>
+                        <group>
+                            <field name="order_id"/>
+                            <field name="issue_date"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="active_count"/>
+                            <field name="next_end"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="سطور الضمان" name="lines">
+                            <field name="line_ids" context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_line_tree'}"/>
+                        </page>
+                        <page string="الأحداث" name="events">
+                            <field name="event_ids" context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_event_tree'}"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_wof_warranty_search" model="ir.ui.view">
+        <field name="name">wof.warranty.search</field>
+        <field name="model">wof.warranty</field>
+        <field name="arch" type="xml">
+            <search string="شهادات الضمان">
+                <field name="company_id" invisible="1"/>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="vehicle_plate"/>
+                <field name="order_id"/>
+                <filter name="active" string="سارية" domain="[('state', '=', 'active')]"/>
+                <filter name="cancelled" string="ملغاة" domain="[('state', '=', 'cancelled')]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_wof_warranties" model="ir.actions.act_window">
+        <field name="name">شهادات الضمان</field>
+        <field name="res_model">wof.warranty</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">لا توجد شهادات ضمان بعد</p>
+            <p>تصدر الشهادة تلقائيًا عند تسليم السيارة لكل أمر فيه خدمات عليها ضمان.</p>
+        </field>
+    </record>
+
+    <!-- ================================================= setup: terms and header -->
+    <record id="view_wof_warranty_terms_form" model="ir.ui.view">
+        <field name="name">wof.company.profile.warranty.terms</field>
+        <field name="model">wof.company.profile</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form string="شروط الضمان وترويسة المطبوعات">
+                <group>
+                    <field name="warranty_header_image" widget="image" class="w-100"
+                           help="صورة جاهزة فيها الشعار وبيانات المركز والجوال، تظهر أعلى كل مطبوعات الضمان بعرض الصفحة."/>
+                    <field name="warranty_terms_mode" widget="radio" options="{'horizontal': true}"/>
+                    <field name="warranty_terms_html" invisible="warranty_terms_mode != 'html'"
+                           placeholder="اكتب شروط الضمان: عناوين، قوائم، نص عريض…"/>
+                    <field name="warranty_terms_image" widget="image" invisible="warranty_terms_mode != 'image'"/>
+                </group>
+                <footer>
+                    <button string="حفظ" special="save" class="btn-primary"/>
+                    <button string="إلغاء" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================= vehicle -->
+    <record id="view_wof_vehicle_form_warranty" model="ir.ui.view">
+        <field name="name">wof.vehicle.form.warranty</field>
+        <field name="model">wof.vehicle</field>
+        <field name="inherit_id" ref="view_wof_vehicle_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_warranty_lines" type="object" class="oe_stat_button" icon="fa-shield">
+                    <field name="warranty_active_count" widget="statinfo" string="ضمانات سارية"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ================================================= menus -->
+    <menuitem id="menu_wof_warranty" name="الضمان" parent="menu_wo_v4_operation" sequence="4"
+              groups="yousentech_wo_v4.group_wo_user,yousentech_wo_v4.group_wo_supervisor,yousentech_wo_v4.group_wo_warranty_claim"/>
+    <menuitem id="menu_wof_warranty_lines" name="ضمانات السيارات" parent="menu_wof_warranty"
+              action="action_wof_warranty_lines" sequence="1"/>
+    <menuitem id="menu_wof_warranties" name="شهادات الضمان" parent="menu_wof_warranty"
+              action="action_wof_warranties" sequence="2"/>
+
+    <record id="ir_cron_wof_warranty_expire" model="ir.cron">
+        <field name="name">الضمان: انتهاء السطور بتاريخها</field>
+        <field name="model_id" ref="model_wof_warranty_line"/>
+        <field name="state">code</field>
+        <field name="code">model._wof_cron_expire()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="numbercall">-1</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

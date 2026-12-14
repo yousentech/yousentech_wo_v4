@@ -28,3 +28,5 @@ from . import installation_branch
 from . import installation_delivery_policy
 from . import installation_commission
 from . import installation_commission_payout
+from . import warranty_common
+from . import installation_warranty

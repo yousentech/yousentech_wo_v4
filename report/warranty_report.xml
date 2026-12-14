@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="action_report_wof_warranty" model="ir.actions.report">
+        <field name="name">شهادة الضمان</field>
+        <field name="model">wof.warranty</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">yousentech_wo_v4.report_wof_warranty</field>
+        <field name="report_file">yousentech_wo_v4.report_wof_warranty</field>
+        <field name="print_report_name">'شهادة ضمان - %s' % object.name</field>
+    </record>
+
+    <template id="report_wof_warranty_document">
+        <t t-call="web.basic_layout">
+            <t t-set="terms" t-value="o._wof_terms()"/>
+            <div class="page" style="padding: 0 9mm;">
+            <style>.wof_terms ul, .wof_terms ol { padding: 0; margin: 0 0 6px; list-style-position: inside; } .wof_terms p { margin: 0 0 4px; }</style>
+            <div dir="rtl" style="direction: rtl; text-align: right; font-size: 13px; color: #16232A;">
+                <div t-if="terms['header']" style="margin-bottom: 14px;">
+                    <img t-att-src="image_data_uri(terms['header'])" style="width: 100%; max-height: 150px; object-fit: contain;" alt="ترويسة المركز"/>
+                </div>
+                <div t-else="" style="border-bottom: 2px solid #0A5252; padding-bottom: 8px; margin-bottom: 14px;">
+                    <b t-esc="o.company_id.name"/>
+                    <span t-if="o.company_id.vat"> · الرقم الضريبي <t t-esc="o.company_id.vat"/></span>
+                    <span t-if="o.company_id.phone"> · <t t-esc="o.company_id.phone"/></span>
+                </div>
+
+                <div style="text-align: center; margin-bottom: 14px;">
+                    <h2 style="margin: 0; color: #0A5252;">شهادة ضمان</h2>
+                    <div dir="ltr">Warranty Certificate · <t t-esc="o.name"/></div>
+                    <div t-if="o.state == 'cancelled'" style="color: #8A1F11; font-weight: bold;">ملغاة</div>
+                </div>
+
+                <table dir="rtl" style="width: 100%; direction: rtl; border: 1px solid #9AA7AA; border-collapse: collapse; margin-bottom: 14px;">
+                    <tr>
+                        <td style="padding: 7px 10px; border: 1px solid #D5DDDD;"><b>العميل / Customer:</b> <t t-esc="o.partner_id.name"/></td>
+                        <td style="padding: 7px 10px; border: 1px solid #D5DDDD;"><b>الجوال:</b> <t t-esc="o.partner_id.mobile or o.partner_id.phone or ''"/></td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 7px 10px; border: 1px solid #D5DDDD;"><b>السيارة / Vehicle:</b>
+                            <t t-esc="o.order_id.vehicle_manufacturer_id.name or ''"/> <t t-esc="o.order_id.vehicle_model_id.name or ''"/>
+                            <t t-esc="o.order_id.vehicle_year_id.display_name or ''"/>
+                            <t t-if="o.order_id.vehicle_color_id"> · <t t-esc="o.order_id.vehicle_color_id.name"/></t></td>
+                        <td style="padding: 7px 10px; border: 1px solid #D5DDDD;"><b>اللوحة / Plate:</b> <t t-esc="o.vehicle_plate or '—'"/></td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 7px 10px; border: 1px solid #D5DDDD;"><b>أمر التركيب:</b> <t t-esc="o.order_id.name"/></td>
+                        <td style="padding: 7px 10px; border: 1px solid #D5DDDD;"><b>تاريخ التسليم:</b> <span t-field="o.issue_date"/></td>
+                    </tr>
+                </table>
+
+                <table dir="rtl" style="width: 100%; direction: rtl; border-collapse: collapse; margin-bottom: 16px;">
+                    <thead>
+                        <tr style="background: #EEF4F4;">
+                            <th style="padding: 7px; border: 1px solid #16232A;">الخدمة / الجزء</th>
+                            <th style="padding: 7px; border: 1px solid #16232A;">الفيلم</th>
+                            <th style="padding: 7px; border: 1px solid #16232A;">المدة</th>
+                            <th style="padding: 7px; border: 1px solid #16232A;">من</th>
+                            <th style="padding: 7px; border: 1px solid #16232A;">إلى</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="o.line_ids.sorted(lambda l: (l.order_line_id.sequence, l.id))" t-as="line">
+                            <tr t-att-style="'color: #8A949A;' if line.state in ('cancelled', 'replaced') else ''">
+                                <td style="padding: 7px; border: 1px solid #9AA7AA;"><t t-esc="line.service_label"/>
+                                    <t t-if="line.state != 'active'"> (<t t-esc="dict(line._fields['state'].selection).get(line.state)"/>)</t></td>
+                                <td style="padding: 7px; border: 1px solid #9AA7AA;"><t t-esc="line.film_category_id.name"/>
+                                    <t t-if="line.product_id"><br/><small t-esc="line.product_id.display_name"/></t></td>
+                                <td style="padding: 7px; border: 1px solid #9AA7AA;" t-esc="line.period_label"/>
+                                <td style="padding: 7px; border: 1px solid #9AA7AA;"><span t-field="line.date_start"/></td>
+                                <td style="padding: 7px; border: 1px solid #9AA7AA;"><span t-field="line.date_end"/></td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+
+                <div t-if="terms['mode'] == 'image' and terms['image']" style="margin-bottom: 16px;">
+                    <img t-att-src="image_data_uri(terms['image'])" style="width: 100%;" alt="شروط الضمان"/>
+                </div>
+                <div t-elif="terms['mode'] == 'html' and terms['html']" style="margin-bottom: 16px;">
+                    <h4 style="color: #0A5252; margin: 0 0 6px; text-align: right;">شروط الضمان</h4>
+                    <div class="wof_terms" style="direction: rtl; text-align: right;" t-out="terms['html']"/>
+                </div>
+
+                <table dir="rtl" style="width: 100%; direction: rtl; margin-top: 30px;">
+                    <tr>
+                        <td style="width: 33%; padding-top: 40px; border-top: 1px solid #16232A;"><b>توقيع العميل</b></td>
+                        <td style="width: 4%;"/>
+                        <td style="width: 33%; padding-top: 40px; border-top: 1px solid #16232A;"><b>المسؤول</b></td>
+                        <td style="width: 4%;"/>
+                        <td style="width: 26%; text-align: center;"><b>الختم</b></td>
+                    </tr>
+                </table>
+            </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="report_wof_warranty">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="yousentech_wo_v4.report_wof_warranty_document"/>
+            </t>
+        </t>
+    </template>
+</odoo>

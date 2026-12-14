@@ -30,7 +30,7 @@ export class WofFilmEditor extends Component {
         this.filmId = params.film_id;
         this.state = useState({
             data: null, step: "basic", visited: [], busy: false,
-            draft: {}, picker: { open: false, query: "", results: [] }, tintEdit: null,
+            draft: {}, picker: { open: false, query: "", results: [] }, tintEdit: null, warrantyEdit: null,
             adder: null, form: null, expanded: {}, tplOpen: {}, drag: null,
             discountLimit: "",
             stockPick: { target: null, query: "", results: [] },
@@ -733,6 +733,38 @@ export class WofFilmEditor extends Component {
             }
         } else {
             edit.allowed_ids = [...edit.allowed_ids, id];
+        }
+    }
+
+    // A component's own warranty period (else the film's).
+    toggleWarranty(c) {
+        if (this.state.warrantyEdit && this.state.warrantyEdit.line_id === c.line_id) {
+            this.state.warrantyEdit = null;
+            return;
+        }
+        const w = c.warranty || { custom: false, period: 0, unit: "year" };
+        this.state.warrantyEdit = {
+            line_id: c.line_id,
+            custom: !!w.custom,
+            period: String(w.custom ? w.period : this.film.warranty_period || 0),
+            unit: w.custom ? w.unit : this.film.warranty_unit,
+        };
+    }
+
+    warrantyUnits(unit) {
+        return UNITS.map((u) => ({ key: u[0], name: u[1], on: unit === u[0] }));
+    }
+
+    async saveWarranty() {
+        const edit = this.state.warrantyEdit;
+        const period = parseInt(String(edit.period || "0").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))), 10);
+        if (edit.custom && (!Number.isFinite(period) || period < 0)) {
+            this.notification.add(_t("أدخل مدة ضمان صحيحة."), { type: "danger" });
+            return;
+        }
+        const payload = { line_id: edit.line_id, custom: edit.custom, period: edit.custom ? period : 0, unit: edit.unit };
+        if (await this.apply("comp_warranty", payload)) {
+            this.state.warrantyEdit = null;
         }
     }
 

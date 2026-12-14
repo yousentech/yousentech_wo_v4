@@ -19,9 +19,10 @@ const STEPS = [
     { key: "invoice", name: "الفوترة", kind: "sub", server: "operations" },
     { key: "discount", name: "الخصومات", kind: "sub", server: "operations" },
     { key: "tech", name: "الفنيون والعمولة", kind: "sub", server: "operations" },
+    { key: "warranty", name: "الضمان", kind: "sub", server: "operations" },
     { key: "review", name: "المراجعة والتفعيل", kind: "main", server: "review" },
 ];
-const OPS = ["fields", "tax", "invoice", "discount", "tech"];
+const OPS = ["fields", "tax", "invoice", "discount", "tech", "warranty"];
 const ISSUE_STEP = {
     SETUP_ACTIVITY_REQUIRED: "activity",
     SETUP_SIZE_REQUIRED: "sizes",
@@ -242,6 +243,7 @@ export class WofSetupFlow extends Component {
             invoice: entry("invoice", { manual: _t("يدويًا"), auto: _t("عند التأكيد"), after: _t("بعد اكتمال الدفع"), by_partner: _t("حسب العميل") }[d.invoice]),
             discount: entry("discount", d.discount.enabled ? `${_t("حتى")} ${fmt(d.discount.limit)}%` : _t("موقوف")),
             tech: entry("tech", d.tech.event === "invoice" ? _t("العمولة عند الفاتورة") : _t("العمولة عند الإنجاز")),
+            warranty: entry("warranty", d.warranty.redo === "restart" ? _t("إعادة التركيب: من جديد") : _t("إعادة التركيب: يكمل الباقي")),
             review: {
                 ok: !this.issues.length,
                 sub: d.state === "ready" ? _t("مفعّل") : (this.issues.length ? `${_t("ينقص")} ${this.issues.length}` : _t("جاهز للتفعيل")),
@@ -631,6 +633,33 @@ export class WofSetupFlow extends Component {
             { key: "commission", name: _t("لها عمولة"), desc: _t("الفني اشتغل، فيأخذ عمولته حتى لو كانت الخدمة مجانية للعميل.") },
             { key: "none", name: _t("بدون عمولة"), desc: _t("الخدمة التي صافي سعرها صفر لا تُحتسب لها عمولة.") },
         ];
+    }
+
+    get warrantyRedoOptions() {
+        return [
+            { key: "continue", name: _t("يكمل الباقي"), desc: _t("الجزء يحافظ على تاريخ نهاية ضمانه الأصلي."), ex: _t("ضمان حتى 2031 يبقى حتى 2031") },
+            { key: "restart", name: _t("يبدأ من جديد"), desc: _t("مدة كاملة من تاريخ تسليم أمر الضمان."), ex: _t("أُعيد في 2028 بضمان 5 سنوات = حتى 2033") },
+        ];
+    }
+
+    get warrantyCommissionOptions() {
+        return [
+            { key: "none", name: _t("بدون عمولة"), desc: _t("إعادة التركيب مجانًا لا تُحتسب لها عمولة.") },
+            { key: "redo_tech", name: _t("للفني المعيد"), desc: _t("الفني الذي أعاد التركيب يأخذ عمولة الخدمة.") },
+            { key: "deduct_original", name: _t("خصم من الفني الأصلي"), desc: _t("عمولة الإعادة تُخصم من فني التركيب الأول.") },
+        ];
+    }
+
+    async openWarrantyTerms() {
+        const action = await this.orm.call(MODEL, "action_wof_warranty_terms", [[this.profileId]]);
+        return this.action.doAction(action, {
+            onClose: async () => this.setData(await this.orm.call(MODEL, "wof_flow_load", [[this.profileId]])),
+        });
+    }
+
+    async openWarrantyLog() {
+        const action = await this.orm.call(MODEL, "action_wof_warranty_setting_log", [[this.profileId]]);
+        return this.action.doAction(action);
     }
 
     get payoutEntryOptions() {

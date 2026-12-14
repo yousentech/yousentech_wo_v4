@@ -454,6 +454,38 @@
                         <aside class="wof_sf_info"><i class="fa fa-info-circle" aria-hidden="true"/><div><strong>التغيير هنا للعمولات القادمة</strong><span>العمولة المعتمدة تتجمّد بإعداداتها وقت الاعتماد، والمرتجع يعكسها بالنسبة نفسها. لتطبيق الإعدادات الجديدة على أمر قائم استخدم «إعادة احتساب العمولة» فيه.</span></div></aside>
                     </t>
 
+                    <!-- 4f. Warranty -->
+                    <t t-if="current === 'warranty'">
+                        <header class="wof_sf_head is-split">
+                            <div><h2>كيف يعمل الضمان؟</h2><p>يصدر الضمان عند تسليم السيارة. مدة كل خدمة تُحدَّد من الفيلم ومكوّناته في الأفلام والخدمات.</p></div>
+                            <button type="button" class="btn btn-light" t-on-click="openWarrantyLog"><i class="fa fa-history" aria-hidden="true"/> سجل التغييرات <span t-if="d.warranty.log_count" class="wof_sf_chip is-gray is-tiny" t-esc="d.warranty.log_count"/></button>
+                        </header>
+                        <section class="wof_sf_card">
+                            <strong class="wof_sf_card_title">مدة الضمان بعد إعادة التركيب</strong>
+                            <t t-call="yousentech_wo_v4.SetupFlow.Choice"><t t-set="options" t-value="warrantyRedoOptions"/><t t-set="value" t-value="d.warranty.redo"/><t t-set="label" t-value="'مدة الضمان بعد إعادة التركيب'"/><t t-set="pick" t-value="(key) => this.setScalar('warranty_redo_policy', key)"/></t>
+                            <p class="wof_sf_muted mt-2 mb-0">تُثبَّت في أمر الضمان لحظة إنشائه؛ تغييرها لاحقًا لا يمس الأوامر القائمة.</p>
+                        </section>
+                        <section class="wof_sf_card">
+                            <strong class="wof_sf_card_title">عمولة أمر الضمان</strong>
+                            <t t-call="yousentech_wo_v4.SetupFlow.Choice"><t t-set="options" t-value="warrantyCommissionOptions"/><t t-set="value" t-value="d.warranty.commission"/><t t-set="label" t-value="'عمولة أمر الضمان'"/><t t-set="pick" t-value="(key) => this.setScalar('warranty_order_commission', key)"/></t>
+                        </section>
+                        <section class="wof_sf_card">
+                            <div class="wof_sf_card_row">
+                                <span class="wof_sf_row_text"><strong class="wof_sf_card_title">منع طباعة الشهادة مع وجود مبلغ متبقٍ</strong>
+                                    <span class="wof_sf_muted"><t t-if="d.warranty.print_block">لا تُطبع الشهادة حتى السداد. عملاء الآجل مستثنون.</t><t t-else="">تُطبع الشهادة حتى لو بقي على الأمر مبلغ.</t></span></span>
+                                <t t-call="yousentech_wo_v4.SetupFlow.Switch"><t t-set="on" t-value="d.warranty.print_block"/><t t-set="label" t-value="'منع طباعة الشهادة مع وجود متبقٍ'"/><t t-set="onClick" t-value="() => this.setScalar('warranty_print_block_unpaid', !state.data.warranty.print_block)"/></t>
+                            </div>
+                        </section>
+                        <section class="wof_sf_card">
+                            <div class="wof_sf_card_row">
+                                <span class="wof_sf_row_text"><strong class="wof_sf_card_title">شروط الضمان وترويسة المطبوعات</strong>
+                                    <span class="wof_sf_muted">الشروط: <t t-esc="d.warranty.terms_mode === 'image' ? 'صورة' : 'نص منسق'"/> · <t t-esc="d.warranty.has_terms ? 'مُدخلة' : 'لم تُدخل بعد'"/> — الترويسة: <t t-esc="d.warranty.has_header ? 'مرفوعة' : 'بيانات الفرع'"/></span></span>
+                                <button type="button" class="btn btn-light" t-on-click="openWarrantyTerms"><i class="fa fa-pencil" aria-hidden="true"/> تعديل</button>
+                            </div>
+                        </section>
+                        <aside class="wof_sf_info"><i class="fa fa-info-circle" aria-hidden="true"/><div><strong>صلاحيات الضمان</strong><span>تُحدَّد لكل مستخدم من بطاقته: مسجّل مطالبات، مشرف ضمان، أو مدير ضمان. مدير المركز مدير ضمان تلقائيًا.</span></div></aside>
+                    </t>
+
                     <!-- 5. Review -->
                     <t t-if="current === 'review'">
                         <t t-if="d.state === 'ready'">

@@ -17,3 +17,4 @@ from . import component_tint_policy_dialog
 
 # Loaded here because it extends wof.company.profile, which is defined in setup_wizard.
 from ..setup import discount_policy
+from . import warranty_settings

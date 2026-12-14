@@ -21,4 +21,11 @@
         <field name="padding">4</field>
         <field name="company_id" eval="False"/>
     </record>
+    <record id="seq_wof_warranty" model="ir.sequence">
+        <field name="name">شهادة ضمان</field>
+        <field name="code">wof.warranty</field>
+        <field name="prefix">WAR/%(year)s/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
 </odoo>
