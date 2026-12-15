@@ -166,6 +166,7 @@
 .o_form_view.wof_order_form .wof_fin_note { padding: 8px 12px; border-radius: 10px; background: var(--wo-teal-tint); }
 .o_form_view.wof_order_form .wof_fin_list h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 700; color: var(--wo-ink); }
 .o_form_view.wof_order_form .wof_steps .wof_fin .wof_order_cards { grid-template-columns: 1fr; }
+.o_form_view.wof_order_form .wof_steps .wof_sec_warranty .wof_order_cards { grid-template-columns: 1fr; }
 
 /* ============================================ hero: slim dark bar
  * Dark strip that stands apart from the white content cards; each figure keeps

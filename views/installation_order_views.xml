@@ -717,28 +717,40 @@
 
                         <section class="wof_sec wof_sec_warranty" invisible="wof_technician_view">
                             <div class="wof_order_step_head"><h2>الضمان</h2><p>مدة ضمان كل خدمة، وشهادة الضمان بعد التسليم.</p></div>
-                            <div class="wof_ex_card">
-                                <div class="wof_ex_card_head">
-                                    <h3><i class="fa fa-shield" title="الضمان"/> الضمان</h3>
-                                    <span class="wof_ex_hint" invisible="warranty_id">تصدر شهادة الضمان عند تسليم السيارة بالمدد التالية. المدة من الفيلم أو المكوّن، ويغيّرها مشرف الضمان قبل التسليم.</span>
+
+                            <div class="wof_ex_kpis">
+                                <div class="wof_ex_kpi"><small>حالة الضمان</small><field name="warranty_status" readonly="1"/></div>
+                                <div class="wof_ex_kpi"><small>خدمات عليها ضمان</small><field name="warranty_line_count" readonly="1"/></div>
+                                <div class="wof_ex_kpi"><small>شهادة الضمان</small><field name="warranty_id" readonly="1"/></div>
+                            </div>
+
+                            <div class="wof_fin_note text-muted small mb-2" invisible="warranty_id">
+                                تصدر شهادة الضمان تلقائيًا عند تسليم السيارة بالمدد التالية. المدة من الفيلم أو المكوّن، ويغيّرها مشرف الضمان قبل التسليم.
+                            </div>
+                            <div class="alert alert-warning py-2 mb-2" role="alert" invisible="not warranty_print_block">
+                                <i class="fa fa-exclamation-triangle me-1" title="تنبيه"/>
+                                <field name="warranty_print_block" readonly="1" class="d-inline"/>
+                            </div>
+
+                            <div class="wof_order_cards">
+                                <div class="wof_order_card wof_fin_list" invisible="warranty_id">
+                                    <h3><i class="fa fa-shield me-1" title="مدة الضمان"/> مدة ضمان الخدمات</h3>
+                                    <field name="line_ids" nolabel="1"
+                                           readonly="state in ('delivered', 'cancelled')"
+                                           context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_installation_order_line_warranty_tree'}"/>
                                 </div>
-                                <div class="wof_st_times is-wide">
-                                    <div><small>حالة الضمان</small><field name="warranty_status" readonly="1"/></div>
-                                    <div><small>شهادة الضمان</small><field name="warranty_id" readonly="1"/></div>
+                                <div class="wof_order_card wof_fin_list" invisible="not warranty_duration_log_ids">
+                                    <h3><i class="fa fa-history me-1" title="السجل"/> تغييرات مدة الضمان</h3>
+                                    <field name="warranty_duration_log_ids" nolabel="1"
+                                           context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_duration_log_tree'}"/>
                                 </div>
-                                <div class="alert alert-warning mb-2" role="alert" invisible="not warranty_print_block">
-                                    <i class="fa fa-lock" title="مقفل"/> <field name="warranty_print_block" readonly="1" class="d-inline"/>
-                                </div>
-                                <field name="line_ids" nolabel="1" invisible="warranty_id"
-                                       readonly="state in ('delivered', 'cancelled')"
-                                       context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_installation_order_line_warranty_tree'}"/>
-                                <div class="d-flex gap-2 mt-2" invisible="not warranty_id">
-                                    <button name="action_open_warranty" type="object" string="فتح شهادة الضمان" icon="fa-shield" class="btn btn-light"/>
-                                    <button name="action_print_warranty" type="object" string="طباعة شهادة الضمان" icon="fa-print"
-                                            class="btn btn-primary" invisible="warranty_print_block"/>
-                                </div>
-                                <field name="warranty_duration_log_ids" nolabel="1" invisible="not warranty_duration_log_ids"
-                                       context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_duration_log_tree'}"/>
+                            </div>
+
+                            <div class="wof_st_action is-inline mt-2" invisible="not warranty_id">
+                                <button name="action_print_warranty" type="object" string="طباعة شهادة الضمان" icon="fa-print"
+                                        class="btn btn-primary" invisible="warranty_print_block"/>
+                                <button name="action_open_warranty" type="object" string="فتح شهادة الضمان" icon="fa-shield"
+                                        class="btn btn-light"/>
                             </div>
                         </section>
 
