@@ -143,6 +143,13 @@ class WofFilmWarranty(models.Model):
             return self.wof_film_load()
         return super().wof_film_apply(op, payload)
 
+    def action_wof_warranty_duration_log(self):
+        self.ensure_one()
+        action = self.env['ir.actions.act_window']._for_xml_id('yousentech_wo_v4.action_wof_warranty_duration_log')
+        action.update({'domain': [('film_id', '=', self.id)], 'name': _('سجل تغيير مدد الضمان · %s') % self.name,
+                       'context': {'search_default_group_scope': 1}})
+        return action
+
     def _wof_op_comp_warranty(self, payload):
         line = self.film_part_line_ids.filtered(lambda rec: rec.id == payload.get('line_id'))
         if not line:

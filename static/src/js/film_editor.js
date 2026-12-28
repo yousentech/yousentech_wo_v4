@@ -755,6 +755,11 @@ export class WofFilmEditor extends Component {
         return UNITS.map((u) => ({ key: u[0], name: u[1], on: unit === u[0] }));
     }
 
+    async openWarrantyLog() {
+        const action = await this.orm.call("wof.film.category", "action_wof_warranty_duration_log", [[this.filmId]]);
+        return this.action.doAction(action);
+    }
+
     async saveWarranty() {
         const edit = this.state.warrantyEdit;
         const period = parseInt(String(edit.period || "0").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))), 10);

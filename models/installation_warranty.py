@@ -16,6 +16,7 @@
 """
 
 from dateutil.relativedelta import relativedelta
+from markupsafe import Markup
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -70,6 +71,7 @@ class WofWarranty(models.Model):
                               string='الوضع', compute='_compute_status')
     line_ids = fields.One2many('wof.warranty.line', 'warranty_id', string='سطور الضمان', readonly=True)
     event_ids = fields.One2many('wof.warranty.event', 'warranty_id', string='الأحداث', readonly=True)
+    timeline_html = fields.Html(string='الخط الزمني', compute='_compute_timeline_html', sanitize=False)
     active_count = fields.Integer(string='سطور سارية', compute='_compute_counts')
     expiring_count = fields.Integer(string='تنتهي خلال 90 يوم', compute='_compute_counts')
     next_end = fields.Date(string='أقرب انتهاء', compute='_compute_counts')
@@ -96,6 +98,49 @@ class WofWarranty(models.Model):
             warranty.active_count = len(active)
             warranty.expiring_count = len(active.filtered(lambda line: line.date_end <= soon))
             warranty.next_end = min(active.mapped('date_end')) if active else False
+
+    TIMELINE_KINDS = {
+        'duration': ('is-violet', 'fa-clock-o'), 'issue': ('is-teal', 'fa-certificate'),
+        'replace': ('is-blue', 'fa-exchange'), 'restore': ('is-blue', 'fa-undo'),
+        'expire': ('is-amber', 'fa-hourglass-end'), 'cancel': ('is-red', 'fa-ban'),
+    }
+
+    def _wof_timeline_entries(self):
+        """The certificate's story, oldest first: period changes on its order
+        before delivery, then every event of the certificate."""
+        self.ensure_one()
+        entries = []
+        logs = self.env['wof.warranty.duration.log'].search([('order_id', '=', self.order_id.id)])
+        for log in logs:
+            entries.append({
+                'at': log.changed_at, 'id': log.id, 'kind': 'duration',
+                'title': _('تغيير مدة الضمان · %s') % (log.car_part_id.name or ''),
+                'note': _('من %s إلى %s') % (log.old_value or '', log.new_value or ''),
+                'user': log.user_id.name,
+            })
+        events = dict(EVENT_TYPES)
+        for event in self.event_ids:
+            title = events.get(event.event_type, '')
+            if event.line_id:
+                title = '%s · %s' % (title, event.line_id.service_label)
+            entries.append({
+                'at': event.occurred_at, 'id': event.id + 10 ** 9, 'kind': event.event_type,
+                'title': title, 'note': event.note or '', 'user': event.user_id.name,
+            })
+        return sorted(entries, key=lambda entry: (entry['at'], entry['id']))
+
+    @api.depends('event_ids', 'order_id')
+    def _compute_timeline_html(self):
+        for warranty in self:
+            rows = []
+            for entry in warranty._wof_timeline_entries():
+                tone, icon = self.TIMELINE_KINDS.get(entry['kind'], ('is-teal', 'fa-circle'))
+                when = fields.Datetime.context_timestamp(warranty, entry['at']).strftime('%d/%m/%Y %H:%M')
+                rows.append(Markup(
+                    '<li class="wof_tl_item %s"><span class="wof_tl_dot"><i class="fa %s" aria-hidden="true"></i></span>'
+                    '<div class="wof_tl_body"><b>%s</b><span>%s</span><small>%s · %s</small></div></li>'
+                ) % (tone, icon, entry['title'], entry['note'], when, entry['user'] or ''))
+            warranty.timeline_html = Markup('<ol class="wof_tl">%s</ol>') % Markup('').join(rows) if rows else False
 
     @api.model_create_multi
     def create(self, vals_list):

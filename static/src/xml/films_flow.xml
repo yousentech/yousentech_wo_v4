@@ -702,7 +702,7 @@
                                                 </t>
                                             </span>
                                         </div>
-                                        <div class="wof_sf_inline"><button type="button" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="saveWarranty">حفظ</button><button type="button" class="btn btn-link" t-on-click="() => state.warrantyEdit = null">إلغاء</button></div>
+                                        <div class="wof_sf_inline"><button type="button" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="saveWarranty">حفظ</button><button type="button" class="btn btn-link" t-on-click="() => state.warrantyEdit = null">إلغاء</button><button type="button" class="btn btn-link ms-auto" t-on-click="openWarrantyLog"><i class="fa fa-history" aria-hidden="true"/> سجل التغييرات</button></div>
                                     </div>
                                     <div t-if="state.tintEdit and state.tintEdit.line_id === c.line_id and (c.type === 'car_part' or state.tintEdit.part_id)" class="wof_fe_tintedit">
                                         <label class="wof_sf_label is-narrow">الدرجة الافتراضية

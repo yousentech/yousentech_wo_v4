@@ -90,6 +90,25 @@ class TestWarranty(base.TestCommissionLedger):
             order.action_deliver()
         self.assertEqual(self.root['wof.warranty'].search_count([('order_id', '=', order.id)]), 1)
 
+    def test_timeline_tells_the_story(self):
+        order = self.make_order()
+        order.line_ids.write({'warranty_custom': True, 'warranty_custom_period': 18, 'warranty_custom_unit': 'month'})
+        self.deliver(order)
+        first = order.warranty_id
+        second = self.deliver_order()
+        entries = first._wof_timeline_entries()
+        self.assertEqual([entry['kind'] for entry in entries], ['duration', 'issue', 'replace'])
+        self.assertIn('من 5 سنوات إلى 18 شهر', entries[0]['note'])
+        html = str(first.timeline_html)
+        self.assertIn('wof_tl_item is-violet', html)
+        self.assertIn('استبدال تلقائي', html)
+        self.assertIn(second.warranty_id.name, html)
+        # Text is escaped.
+        self.assertNotIn('<script', str(second.warranty_id.timeline_html))
+        action = self.film.action_wof_warranty_duration_log()
+        self.assertEqual(action['domain'], [('film_id', '=', self.film.id)])
+        self.assertEqual(action['res_model'], 'wof.warranty.duration.log')
+
     def test_no_warranty_period_no_certificate(self):
         self.film.wof_film_apply('basic', {'warranty_period': 0})
         self.addCleanup(self.film.wof_film_apply, 'basic', {'warranty_period': 5})

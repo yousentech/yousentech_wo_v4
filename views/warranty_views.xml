@@ -45,6 +45,41 @@
         </field>
     </record>
 
+    <record id="view_wof_warranty_duration_log_search" model="ir.ui.view">
+        <field name="name">wof.warranty.duration.log.search</field>
+        <field name="model">wof.warranty.duration.log</field>
+        <field name="arch" type="xml">
+            <search string="تغييرات مدة الضمان">
+                <field name="film_id"/>
+                <field name="car_part_id"/>
+                <field name="order_id"/>
+                <field name="user_id"/>
+                <filter name="scope_film" string="الفيلم" domain="[('scope', '=', 'film')]"/>
+                <filter name="scope_part" string="مكوّن في الفيلم" domain="[('scope', '=', 'film_part')]"/>
+                <filter name="scope_order" string="أمر التركيب" domain="[('scope', '=', 'order_line')]"/>
+                <separator/>
+                <filter name="changed_at" string="تاريخ التغيير" date="changed_at"/>
+                <group expand="0" string="تجميع">
+                    <filter name="group_film" string="الفيلم" context="{'group_by': 'film_id'}"/>
+                    <filter name="group_scope" string="المستوى" context="{'group_by': 'scope'}"/>
+                    <filter name="group_user" string="المستخدم" context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_wof_warranty_duration_log" model="ir.actions.act_window">
+        <field name="name">سجل تغيير مدد الضمان</field>
+        <field name="res_model">wof.warranty.duration.log</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="view_wof_warranty_duration_log_tree"/>
+        <field name="search_view_id" ref="view_wof_warranty_duration_log_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">لا توجد تغييرات بعد</p>
+            <p>كل تغيير لمدة الضمان على الفيلم أو مكوّناته أو في أمر التركيب يظهر هنا باسم من غيّره ووقته.</p>
+        </field>
+    </record>
+
     <record id="view_wof_warranty_setting_log_tree" model="ir.ui.view">
         <field name="name">wof.warranty.setting.log.tree</field>
         <field name="model">wof.warranty.setting.log</field>
@@ -250,8 +285,8 @@
                         <div class="wof_order_main">
                             <div class="wof_order_step_head mt-2"><h2>سطور الضمان</h2><p>كل خدمة ومكوّن بمدته وتاريخ نهايته.</p></div>
                             <field name="line_ids" nolabel="1" context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_line_tree'}"/>
-                            <div class="wof_order_step_head mt-4"><h2>الأحداث</h2><p>كل ما جرى على الشهادة، لا يُعدَّل ولا يُحذف.</p></div>
-                            <field name="event_ids" nolabel="1" context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_event_tree'}"/>
+                            <div class="wof_order_step_head mt-4"><h2>الخط الزمني</h2><p>قصة الشهادة بالترتيب: تغييرات المدة قبل التسليم ثم كل ما جرى عليها. لا يُعدَّل ولا يُحذف.</p></div>
+                            <field name="timeline_html" nolabel="1" readonly="1" class="wof_tl_field"/>
                         </div>
                         <div class="wof_order_side">
                             <div class="wof_order_card">
@@ -347,6 +382,9 @@
               action="action_wof_warranty_lines" sequence="1"/>
     <menuitem id="menu_wof_warranties" name="شهادات الضمان" parent="menu_wof_warranty"
               action="action_wof_warranties" sequence="2"/>
+    <menuitem id="menu_wof_warranty_duration_log" name="سجل تغيير مدد الضمان" parent="menu_wof_warranty"
+              action="action_wof_warranty_duration_log" sequence="3"
+              groups="yousentech_wo_v4.group_wo_warranty_supervisor,yousentech_wo_v4.group_wo_settings"/>
 
     <record id="ir_cron_wof_warranty_expire" model="ir.cron">
         <field name="name">الضمان: انتهاء السطور بتاريخها</field>

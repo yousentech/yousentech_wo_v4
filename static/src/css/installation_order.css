@@ -468,3 +468,20 @@
 /* Warranty screens share the order form's look. */
 .o_form_view.wof_warranty_form .wof_order_side .wof_order_card { align-self: stretch; }
 .o_form_view.wof_warranty_form .wof_order_main { padding-bottom: 12px; }
+
+/* Warranty timeline: one dot per event, colour by meaning (teal issued,
+ * violet period change, blue replaced/restored, amber expired, red cancelled). */
+.o_form_view.wof_warranty_form .wof_tl_field { display: block; width: 100%; }
+.o_form_view.wof_warranty_form .wof_tl { list-style: none; margin: 4px 0 0; padding: 0; position: relative; }
+.o_form_view.wof_warranty_form .wof_tl::before { content: ''; position: absolute; top: 6px; bottom: 6px; inset-inline-start: 15px; width: 2px; background: var(--wo-line); }
+.o_form_view.wof_warranty_form .wof_tl_item { --tl: var(--wo-teal); --tl-soft: var(--wo-teal-soft); position: relative; display: flex; gap: 14px; padding: 0 0 16px; }
+.o_form_view.wof_warranty_form .wof_tl_item:last-child { padding-bottom: 0; }
+.o_form_view.wof_warranty_form .wof_tl_item.is-violet { --tl: var(--wo-violet); --tl-soft: var(--wo-violet-soft); }
+.o_form_view.wof_warranty_form .wof_tl_item.is-blue { --tl: #1D4ED8; --tl-soft: #EEF4FF; }
+.o_form_view.wof_warranty_form .wof_tl_item.is-amber { --tl: var(--wo-amber); --tl-soft: var(--wo-amber-soft); }
+.o_form_view.wof_warranty_form .wof_tl_item.is-red { --tl: #B91C1C; --tl-soft: #FEE2E2; }
+.o_form_view.wof_warranty_form .wof_tl_dot { position: relative; z-index: 1; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--tl-soft); color: var(--tl); border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px var(--wo-line); }
+.o_form_view.wof_warranty_form .wof_tl_body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; border: 1px solid var(--wo-line-2); border-radius: 12px; background: #FFFFFF; }
+.o_form_view.wof_warranty_form .wof_tl_body b { color: var(--wo-ink); font-weight: 700; }
+.o_form_view.wof_warranty_form .wof_tl_body span { color: #3D4D52; }
+.o_form_view.wof_warranty_form .wof_tl_body small { color: var(--wo-muted); }
