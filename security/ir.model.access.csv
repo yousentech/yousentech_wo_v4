@@ -157,3 +157,7 @@ access_wof_warranty_line_employee,wof.warranty.line employee,model_wof_warranty_
 access_wof_warranty_event_employee,wof.warranty.event employee,model_wof_warranty_event,group_wo_employee,1,0,1,0
 access_wof_warranty_duration_log_employee,wof.warranty.duration.log employee,model_wof_warranty_duration_log,group_wo_employee,1,0,1,0
 access_wof_warranty_setting_log_employee,wof.warranty.setting.log employee,model_wof_warranty_setting_log,group_wo_employee,1,0,1,0
+access_wof_warranty_claim_employee,wof.warranty.claim employee,model_wof_warranty_claim,group_wo_employee,1,0,0,0
+access_wof_warranty_claim_claim,wof.warranty.claim claim,model_wof_warranty_claim,group_wo_warranty_claim,1,1,1,1
+access_wof_warranty_claim_line_employee,wof.warranty.claim.line employee,model_wof_warranty_claim_line,group_wo_employee,1,0,0,0
+access_wof_warranty_claim_line_claim,wof.warranty.claim.line claim,model_wof_warranty_claim_line,group_wo_warranty_claim,1,1,1,1

@@ -295,4 +295,14 @@
         <field name="model_id" ref="model_wof_warranty_duration_log"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="warranty_claim_company_rule" model="ir.rule">
+        <field name="name">أوامر التغيير على الضمان: حسب شركات المستخدم</field>
+        <field name="model_id" ref="model_wof_warranty_claim"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="warranty_claim_line_company_rule" model="ir.rule">
+        <field name="name">سطور أوامر التغيير: حسب شركات المستخدم</field>
+        <field name="model_id" ref="model_wof_warranty_claim_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>

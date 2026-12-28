@@ -478,6 +478,13 @@
                         </section>
                         <section class="wof_sf_card">
                             <div class="wof_sf_card_row">
+                                <span class="wof_sf_row_text"><strong class="wof_sf_card_title">الفيلم البديل في التغيير على الضمان</strong>
+                                    <span class="wof_sf_muted"><t t-if="d.warranty.other_film">يُسمح بأي فيلم من نفس النشاط، مجانًا أيضًا.</t><t t-else="">يُعاد التركيب بنفس الفيلم فقط.</t></span></span>
+                                <t t-call="yousentech_wo_v4.SetupFlow.Switch"><t t-set="on" t-value="d.warranty.other_film"/><t t-set="label" t-value="'السماح بفيلم بديل آخر'"/><t t-set="onClick" t-value="() => this.setScalar('warranty_allow_other_film', !state.data.warranty.other_film)"/></t>
+                            </div>
+                        </section>
+                        <section class="wof_sf_card">
+                            <div class="wof_sf_card_row">
                                 <span class="wof_sf_row_text"><strong class="wof_sf_card_title">شروط الضمان وترويسة المطبوعات</strong>
                                     <span class="wof_sf_muted">الشروط: <t t-esc="d.warranty.terms_mode === 'image' ? 'صورة' : 'نص منسق'"/> · <t t-esc="d.warranty.has_terms ? 'مُدخلة' : 'لم تُدخل بعد'"/> — الترويسة: <t t-esc="d.warranty.has_header ? 'مرفوعة' : 'بيانات الفرع'"/></span></span>
                                 <button type="button" class="btn btn-light" t-on-click="openWarrantyTerms"><i class="fa fa-pencil" aria-hidden="true"/> تعديل</button>

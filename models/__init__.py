@@ -30,3 +30,4 @@ from . import installation_commission
 from . import installation_commission_payout
 from . import warranty_common
 from . import installation_warranty
+from . import installation_warranty_claim

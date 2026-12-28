@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <record id="view_wof_warranty_claim_line_tree" model="ir.ui.view">
+        <field name="name">wof.warranty.claim.line.tree</field>
+        <field name="model">wof.warranty.claim.line</field>
+        <field name="arch" type="xml">
+            <tree string="سطور التغيير" editable="bottom" decoration-muted="decision == 'not_covered'">
+                <field name="company_id" column_invisible="True"/>
+                <field name="vehicle_id" column_invisible="True"/>
+                <field name="claim_state" column_invisible="True"/>
+                <field name="can_decide" column_invisible="True"/>
+                <field name="allowed_film_ids" column_invisible="True"/>
+                <field name="available_technician_ids" column_invisible="True"/>
+                <field name="warranty_line_id" string="سطر الضمان" options="{'no_create': True}" width="260px"
+                       readonly="claim_state != 'draft'"/>
+                <field name="date_end" optional="hide"/>
+                <field name="issue" readonly="claim_state != 'draft'"/>
+                <field name="issue_note" optional="hide" readonly="claim_state != 'draft'"/>
+                <field name="decision" readonly="not can_decide"
+                       decoration-success="decision == 'covered'" decoration-danger="decision == 'not_covered'"
+                       decoration-warning="decision == 'pending'"/>
+                <field name="reason" readonly="not can_decide" required="decision == 'not_covered'"/>
+                <field name="new_film_id" options="{'no_create': True}"
+                       readonly="claim_state not in ('draft', 'approved') or decision == 'not_covered'"/>
+                <field name="product_id" optional="hide" options="{'no_create': True}"
+                       readonly="claim_state not in ('draft', 'approved') or decision == 'not_covered'"/>
+                <field name="product_qty" optional="hide"
+                       readonly="claim_state not in ('draft', 'approved') or decision == 'not_covered'"/>
+                <field name="technician_ids" widget="many2many_tags" options="{'no_create': True}"
+                       domain="[('id', 'in', available_technician_ids)]"
+                       readonly="claim_state not in ('draft', 'approved') or decision == 'not_covered'"/>
+                <field name="new_line_id" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_wof_warranty_claim_form" model="ir.ui.view">
+        <field name="name">wof.warranty.claim.form</field>
+        <field name="model">wof.warranty.claim</field>
+        <field name="arch" type="xml">
+            <form string="أمر تغيير على الضمان" class="wof_order_form wof_warranty_form">
+                <header>
+                    <button name="action_approve" type="object" string="اعتماد القرار" class="btn-primary"
+                            invisible="state != 'draft'" groups="yousentech_wo_v4.group_wo_warranty_supervisor"/>
+                    <button name="action_done" type="object" string="تنفيذ التغيير" class="btn-primary"
+                            invisible="state != 'approved'"
+                            confirm="سيُصرف الفيلم من المخزن، ويُستبدل الضمان القديم بسطر جديد. متابعة؟"/>
+                    <button name="action_create_paid_order" type="object" string="أمر تركيب مدفوع لغير المشمول"
+                            invisible="state not in ('approved', 'done') or not not_covered_count or paid_order_id"/>
+                    <button name="action_print_inspection" type="object" string="تقرير الفحص" icon="fa-print"
+                            invisible="state == 'draft'"/>
+                    <button name="action_cancel" type="object" string="إلغاء" class="btn-secondary"
+                            invisible="state not in ('draft', 'approved')"
+                            groups="yousentech_wo_v4.group_wo_warranty_supervisor"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,approved,done"/>
+                </header>
+                <sheet class="wof_order_sheet">
+                    <field name="company_id" invisible="1"/>
+                    <field name="can_decide" invisible="1"/>
+                    <div class="wof_order_hero">
+                        <div class="wof_hero_title">
+                            <small>أمر تغيير على الضمان</small>
+                            <h1><field name="name" readonly="1"/></h1>
+                        </div>
+                        <span class="wof_hero_tag"><field name="line_count" readonly="1"/> سطر</span>
+                        <field name="state" widget="badge" readonly="1" class="wof_hero_paystate"
+                               decoration-warning="state == 'draft'" decoration-info="state == 'approved'"
+                               decoration-success="state == 'done'" decoration-muted="state == 'cancelled'"/>
+                        <span class="wof_hero_space"/>
+                        <div class="wof_hero_fig"><small>العميل</small><field name="partner_id" readonly="1" options="{'no_open': True}"/></div>
+                        <div class="wof_hero_fig"><small>اللوحة</small><field name="vehicle_plate" readonly="1"/></div>
+                        <div class="wof_hero_fig is-paid"><small>مشمول</small><field name="covered_count" readonly="1"/></div>
+                        <div class="wof_hero_fig is-due"><small>غير مشمول</small><field name="not_covered_count" readonly="1"/></div>
+                    </div>
+
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_picking" type="object" class="oe_stat_button" icon="fa-truck"
+                                invisible="not picking_id">
+                            <div class="o_stat_info"><span class="o_stat_text">شحنة الصرف</span></div>
+                        </button>
+                    </div>
+
+                    <div class="wof_order_hint" invisible="state != 'draft'">
+                        اختر السيارة، ثم سطور الضمان السارية التي فيها المشكلة (من أي شهادة)، وصِف المشكلة وأرفق الصور. يقرر مشرف الضمان لكل سطر: مشمول أو غير مشمول.
+                    </div>
+                    <div class="wof_order_hint" invisible="state != 'approved'">
+                        حدد الفنيين والفيلم البديل لكل سطر مشمول، ثم «تنفيذ التغيير». لا يدفع العميل شيئًا.
+                    </div>
+                    <div class="wof_order_hint" invisible="state != 'cancelled'">
+                        <i class="fa fa-ban me-1" title="ملغى"/> <field name="cancel_reason" readonly="1" class="d-inline"/>
+                    </div>
+                    <div class="alert alert-warning py-2" role="alert" invisible="not stock_warning">
+                        <i class="fa fa-exclamation-triangle me-1" title="تنبيه"/> <field name="stock_warning" readonly="1" class="d-inline"/>
+                    </div>
+
+                    <div class="wof_order_layout">
+                        <div class="wof_order_main">
+                            <div class="wof_order_step_head mt-2"><h2>السطور</h2><p>سطور الضمان التي فيها المشكلة، وقرار كل سطر وتنفيذه.</p></div>
+                            <field name="line_ids" nolabel="1" readonly="state in ('done', 'cancelled')"
+                                   context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_claim_line_tree'}"/>
+                            <div class="wof_order_step_head mt-4"><h2>صور الفحص</h2><p>صور المشكلة قبل إعادة التركيب.</p></div>
+                            <field name="image_ids" widget="many2many_binary" nolabel="1" readonly="state in ('done', 'cancelled')"/>
+                            <div class="wof_order_step_head mt-4"><h2>ملاحظات</h2></div>
+                            <field name="note" nolabel="1" placeholder="ملاحظات الاستقبال أو الفحص…" readonly="state in ('done', 'cancelled')"/>
+                        </div>
+                        <div class="wof_order_side">
+                            <div class="wof_order_card">
+                                <separator string="العميل والسيارة"/>
+                                <group>
+                                    <field name="vehicle_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                                    <field name="partner_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                                    <field name="partner_mobile"/>
+                                </group>
+                            </div>
+                            <div class="wof_order_card">
+                                <separator string="المثبت لهذا الأمر"/>
+                                <group>
+                                    <field name="redo_policy"/>
+                                    <field name="commission_mode"/>
+                                </group>
+                            </div>
+                            <div class="wof_order_card">
+                                <separator string="الصرف من المخزن"/>
+                                <group>
+                                    <field name="picking_type_id" readonly="state not in ('draft', 'approved')" options="{'no_create': True}"/>
+                                    <field name="stock_location_id" readonly="state not in ('draft', 'approved')" options="{'no_create': True}"/>
+                                    <field name="picking_id" invisible="not picking_id"/>
+                                </group>
+                            </div>
+                            <div class="wof_order_card" invisible="state == 'draft'">
+                                <separator string="السجل"/>
+                                <group>
+                                    <field name="decided_by_id" invisible="not decided_by_id"/>
+                                    <field name="decided_at" invisible="not decided_at"/>
+                                    <field name="done_by_id" invisible="not done_by_id"/>
+                                    <field name="done_at" invisible="not done_at"/>
+                                    <field name="paid_order_id" invisible="not paid_order_id"/>
+                                </group>
+                            </div>
+                        </div>
+                    </div>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_wof_warranty_claim_tree" model="ir.ui.view">
+        <field name="name">wof.warranty.claim.tree</field>
+        <field name="model">wof.warranty.claim</field>
+        <field name="arch" type="xml">
+            <tree string="أوامر التغيير على الضمان" decoration-muted="state == 'cancelled'">
+                <field name="company_id" column_invisible="True"/>
+                <field name="name"/>
+                <field name="opened_at"/>
+                <field name="partner_id"/>
+                <field name="vehicle_id"/>
+                <field name="line_count"/>
+                <field name="covered_count"/>
+                <field name="not_covered_count"/>
+                <field name="state" widget="badge" decoration-warning="state == 'draft'" decoration-info="state == 'approved'"
+                       decoration-success="state == 'done'" decoration-muted="state == 'cancelled'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_wof_warranty_claim_search" model="ir.ui.view">
+        <field name="name">wof.warranty.claim.search</field>
+        <field name="model">wof.warranty.claim</field>
+        <field name="arch" type="xml">
+            <search string="أوامر التغيير على الضمان">
+                <field name="company_id" invisible="1"/>
+                <field name="name"/>
+                <field name="vehicle_id"/>
+                <field name="partner_id"/>
+                <filter name="open" string="مفتوحة" domain="[('state', 'in', ('draft', 'approved'))]"/>
+                <filter name="draft" string="بانتظار القرار" domain="[('state', '=', 'draft')]"/>
+                <filter name="approved" string="بانتظار التنفيذ" domain="[('state', '=', 'approved')]"/>
+                <filter name="done" string="منفّذة" domain="[('state', '=', 'done')]"/>
+                <group expand="0" string="تجميع">
+                    <filter name="group_state" string="الحالة" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_wof_warranty_claims" model="ir.actions.act_window">
+        <field name="name">أوامر التغيير على الضمان</field>
+        <field name="res_model">wof.warranty.claim</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">لا توجد أوامر تغيير على الضمان</p>
+            <p>إذا ظهرت مشكلة في فيلم عليه ضمان ساري، افتح أمر تغيير: يُفحص، ويقرر مشرف الضمان، ثم يُعاد التركيب مجانًا.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_wof_warranty_claims" name="أوامر التغيير على الضمان" parent="menu_wof_warranty"
+              action="action_wof_warranty_claims" sequence="3" groups="yousentech_wo_v4.group_wo_warranty_claim"/>
+</odoo>

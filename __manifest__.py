@@ -1,6 +1,6 @@
 {
     'name': 'Yousentech Car Care',
-    'version': '17.0.4.0.136',
+    'version': '17.0.4.0.137',
     'summary': 'Self-service setup and installation orders for car care centers',
     'description': 'Foundation, self-service setup and installation order workflow for car care operations.',
     'category': 'Services',
@@ -47,6 +47,8 @@
         'views/commission_payout_views.xml',
         'views/warranty_views.xml',
         'report/warranty_report.xml',
+        'views/warranty_claim_views.xml',
+        'report/warranty_claim_report.xml',
         'setup_wizard/setup_center_menu.xml',
     ],
     'assets': {'web.assets_backend': [

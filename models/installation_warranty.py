@@ -103,6 +103,7 @@ class WofWarranty(models.Model):
         'duration': ('is-violet', 'fa-clock-o'), 'issue': ('is-teal', 'fa-certificate'),
         'replace': ('is-blue', 'fa-exchange'), 'restore': ('is-blue', 'fa-undo'),
         'expire': ('is-amber', 'fa-hourglass-end'), 'cancel': ('is-red', 'fa-ban'),
+        'claim': ('is-amber', 'fa-search'), 'change': ('is-teal', 'fa-refresh'),
     }
 
     def _wof_timeline_entries(self):

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="action_report_wof_warranty_claim" model="ir.actions.report">
+        <field name="name">تقرير فحص التغيير على الضمان</field>
+        <field name="model">wof.warranty.claim</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">yousentech_wo_v4.report_wof_warranty_claim</field>
+        <field name="report_file">yousentech_wo_v4.report_wof_warranty_claim</field>
+        <field name="print_report_name">'تقرير فحص - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_wof_warranty_claim"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <!-- Same look as the warranty certificate print. -->
+    <template id="report_wof_warranty_claim_body">
+        <div class="page wof_print" dir="rtl" style="direction: rtl; text-align: right; font-size: 12.5px; line-height: 1.7; color: #16232A;">
+            <style>
+                .wof_w_box { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid #E2E8F0; border-radius: 8px; }
+                .wof_w_box td { padding: 10px 14px; vertical-align: top; }
+                .wof_w_lbl { display: block; color: #64748B; font-size: 11px; font-weight: bold; }
+                .wof_w_val { display: block; font-size: 13.5px; font-weight: bold; }
+                .wof_w_lines { width: 100%; border-collapse: collapse; }
+                .wof_w_lines th { background: #F1F5F9; color: #334155; font-size: 11.5px; padding: 9px 12px; text-align: right; border-bottom: 1px solid #CBD5E1; }
+                .wof_w_lines td { padding: 11px 12px; border-bottom: 1px solid #E2E8F0; text-align: right; vertical-align: top; }
+                .wof_w_sec { margin: 22px 0 8px; font-size: 13px; font-weight: bold; color: #0A5252; }
+            </style>
+            <div t-if="terms['header']" style="margin-bottom: 18px;">
+                <img t-att-src="image_data_uri(terms['header'])" style="width: 100%; max-height: 150px; object-fit: contain;" alt="ترويسة المركز"/>
+            </div>
+            <div style="text-align: center; margin: 8px 0 22px;">
+                <div style="font-size: 24px; font-weight: bold; color: #0A5252; line-height: 1.3;">تقرير فحص — تغيير على الضمان</div>
+                <div style="color: #64748B; font-size: 12px;"><t t-esc="o.name"/> · <span t-field="o.opened_at" t-options="{'widget': 'date'}"/></div>
+            </div>
+            <table class="wof_w_box">
+                <tr>
+                    <td style="width: 34%; border-bottom: 1px solid #E2E8F0; border-left: 1px solid #E2E8F0;"><span class="wof_w_lbl">العميل</span><span class="wof_w_val" t-esc="o.partner_id.name"/></td>
+                    <td style="width: 33%; border-bottom: 1px solid #E2E8F0; border-left: 1px solid #E2E8F0;"><span class="wof_w_lbl">الجوال</span><span class="wof_w_val" t-esc="o.partner_mobile or o.partner_id.phone or '—'"/></td>
+                    <td style="width: 33%; border-bottom: 1px solid #E2E8F0;"><span class="wof_w_lbl">اللوحة</span><span class="wof_w_val" t-esc="o.vehicle_plate or '—'"/></td>
+                </tr>
+                <tr>
+                    <td style="border-left: 1px solid #E2E8F0;"><span class="wof_w_lbl">مدة الضمان بعد التغيير</span><span class="wof_w_val" t-field="o.redo_policy"/></td>
+                    <td style="border-left: 1px solid #E2E8F0;"><span class="wof_w_lbl">قرار الفحص</span><span class="wof_w_val" t-esc="o.decided_by_id.name or '—'"/></td>
+                    <td><span class="wof_w_lbl">الحالة</span><span class="wof_w_val" t-field="o.state"/></td>
+                </tr>
+            </table>
+
+            <div class="wof_w_sec">نتيجة الفحص</div>
+            <table class="wof_w_lines" style="border: 1px solid #E2E8F0;">
+                <thead>
+                    <tr>
+                        <th style="width: 28%;">الخدمة / المكوّن</th>
+                        <th style="width: 16%;">الشهادة</th>
+                        <th style="width: 16%;">المشكلة</th>
+                        <th style="width: 14%;">القرار</th>
+                        <th style="width: 26%;">ملاحظة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <t t-foreach="o.line_ids" t-as="line">
+                        <tr>
+                            <td><b t-esc="line.warranty_line_id.car_part_id.name"/><br/>
+                                <span style="color: #64748B; font-size: 11.5px;"><t t-esc="line.warranty_line_id.service_type_id.name"/> · <t t-esc="line.old_film_id.name"/></span></td>
+                            <td t-esc="line.warranty_id.name"/>
+                            <td><span t-field="line.issue"/><t t-if="line.issue_note"><br/><span style="color: #64748B; font-size: 11.5px;" t-esc="line.issue_note"/></t></td>
+                            <td><b t-att-style="'color: #15803D;' if line.decision == 'covered' else ('color: #B91C1C;' if line.decision == 'not_covered' else '')" t-field="line.decision"/></td>
+                            <td><t t-esc="line.reason or ''"/>
+                                <t t-if="line.new_line_id"><br/><span style="color: #64748B; font-size: 11.5px;">ضمان جديد حتى <span t-field="line.new_line_id.date_end"/></span></t></td>
+                        </tr>
+                    </t>
+                </tbody>
+            </table>
+
+            <t t-set="images" t-value="o.image_ids.filtered(lambda a: (a.mimetype or '').startswith('image/'))"/>
+            <t t-if="images">
+                <div class="wof_w_sec">صور الفحص</div>
+                <table style="width: 100%;"><tr>
+                    <t t-foreach="images[:3]" t-as="img">
+                        <td style="width: 33%; padding: 4px;"><img t-att-src="image_data_uri(img.datas)" style="width: 100%; max-height: 180px; object-fit: cover; border-radius: 6px;" alt="صورة الفحص"/></td>
+                    </t>
+                </tr></table>
+            </t>
+
+            <p style="margin-top: 22px; color: #334155;">أقرّ أنا العميل بأني اطّلعت على نتيجة الفحص والقرار أعلاه.</p>
+            <table style="width: 100%; margin-top: 30px; page-break-inside: avoid;">
+                <tr>
+                    <td style="width: 30%; vertical-align: top;"><b>توقيع العميل</b><div style="border-bottom: 1px solid #CBD5E1; height: 44px;"/></td>
+                    <td style="width: 5%;"/>
+                    <td style="width: 30%; vertical-align: top;"><b>الفني</b><div style="border-bottom: 1px solid #CBD5E1; height: 44px;"/></td>
+                    <td style="width: 5%;"/>
+                    <td style="width: 30%; vertical-align: top;"><b>مشرف الضمان</b><div style="border-bottom: 1px solid #CBD5E1; height: 44px;"/></td>
+                </tr>
+            </table>
+        </div>
+    </template>
+
+    <template id="report_wof_warranty_claim_document">
+        <t t-set="terms" t-value="env['wof.warranty']._wof_terms()"/>
+        <t t-if="terms['header']" t-call="web.basic_layout">
+            <t t-call="yousentech_wo_v4.report_wof_warranty_claim_body"/>
+        </t>
+        <t t-else="" t-call="web.external_layout">
+            <t t-call="yousentech_wo_v4.report_wof_warranty_claim_body"/>
+        </t>
+    </template>
+
+    <template id="report_wof_warranty_claim">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="yousentech_wo_v4.report_wof_warranty_claim_document"/>
+            </t>
+        </t>
+    </template>
+</odoo>

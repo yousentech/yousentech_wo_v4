@@ -13,8 +13,10 @@ FLOW_SCALARS.update({
     'warranty_redo_policy': ('continue', 'restart'),
     'warranty_order_commission': ('none', 'redo_tech', 'deduct_original'),
     'warranty_print_block_unpaid': 'bool',
+    'warranty_allow_other_film': 'bool',
 })
 LOGGED_SETTINGS = ('warranty_redo_policy', 'warranty_order_commission', 'warranty_print_block_unpaid',
+                   'warranty_allow_other_film',
                    'warranty_terms_mode', 'warranty_terms_html', 'warranty_terms_image', 'warranty_header_image')
 
 
@@ -31,6 +33,9 @@ class WofProfileWarranty(models.Model):
     warranty_print_block_unpaid = fields.Boolean(
         string='منع طباعة الشهادة مع وجود متبقي', default=True,
         help='عملاء الآجل مستثنون دائمًا.')
+    warranty_allow_other_film = fields.Boolean(
+        string='السماح بفيلم بديل آخر في التغيير على الضمان', default=False,
+        help='موقوف: يُعاد التركيب بنفس الفيلم فقط. مفعّل: يُسمح بأي فيلم من نفس النشاط، مجانًا أيضًا.')
     warranty_terms_mode = fields.Selection(
         [('html', 'نص منسق'), ('image', 'صورة')], string='شروط الضمان', default='html', required=True)
     warranty_terms_html = fields.Html(string='نص شروط الضمان', sanitize=True)
@@ -80,6 +85,7 @@ class WofProfileWarranty(models.Model):
             'redo': self.warranty_redo_policy,
             'commission': self.warranty_order_commission,
             'print_block': self.warranty_print_block_unpaid,
+            'other_film': self.warranty_allow_other_film,
             'terms_mode': self.warranty_terms_mode,
             'has_terms': bool(self.warranty_terms_image if self.warranty_terms_mode == 'image'
                               else self.warranty_terms_html),

@@ -249,6 +249,9 @@
                 <header>
                     <button name="action_print_certificate" type="object" string="طباعة الشهادة" icon="fa-print"
                             class="btn-primary" invisible="state == 'cancelled'"/>
+                    <button name="action_new_claim" type="object" string="تغيير على الضمان" icon="fa-refresh"
+                            invisible="state == 'cancelled' or not active_count"
+                            groups="yousentech_wo_v4.group_wo_warranty_claim"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet class="wof_order_sheet">
@@ -274,6 +277,10 @@
                         <button name="action_view_vehicle_lines" type="object" class="oe_stat_button" icon="fa-car"
                                 invisible="not vehicle_id">
                             <div class="o_stat_info"><span class="o_stat_text">ملف ضمانات السيارة</span></div>
+                        </button>
+                        <button name="action_view_claims" type="object" class="oe_stat_button" icon="fa-refresh"
+                                invisible="not claim_count">
+                            <field name="claim_count" widget="statinfo" string="أوامر التغيير"/>
                         </button>
                     </div>
 
@@ -371,6 +378,10 @@
                 <button name="action_view_warranty_lines" type="object" class="oe_stat_button" icon="fa-shield">
                     <field name="warranty_active_count" widget="statinfo" string="ضمانات سارية"/>
                 </button>
+                <button name="action_new_warranty_claim" type="object" class="oe_stat_button" icon="fa-refresh"
+                        invisible="not warranty_active_count" groups="yousentech_wo_v4.group_wo_warranty_claim">
+                    <div class="o_stat_info"><span class="o_stat_text">تغيير على الضمان</span></div>
+                </button>
             </xpath>
         </field>
     </record>
@@ -383,7 +394,7 @@
     <menuitem id="menu_wof_warranties" name="شهادات الضمان" parent="menu_wof_warranty"
               action="action_wof_warranties" sequence="2"/>
     <menuitem id="menu_wof_warranty_duration_log" name="سجل تغيير مدد الضمان" parent="menu_wof_warranty"
-              action="action_wof_warranty_duration_log" sequence="3"
+              action="action_wof_warranty_duration_log" sequence="4"
               groups="yousentech_wo_v4.group_wo_warranty_supervisor,yousentech_wo_v4.group_wo_settings"/>
 
     <record id="ir_cron_wof_warranty_expire" model="ir.cron">

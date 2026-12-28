@@ -16,6 +16,8 @@ EVENT_TYPES = [
     ('restore', 'استعادة بعد إلغاء'),
     ('expire', 'انتهاء الضمان'),
     ('cancel', 'إلغاء'),
+    ('claim', 'فحص مشكلة'),
+    ('change', 'تغيير على الضمان'),
 ]
 WARRANTY_DURATION_KEYS = {'warranty_custom', 'warranty_custom_period', 'warranty_custom_unit'}
 GROUP_SUPERVISOR = 'yousentech_wo_v4.group_wo_warranty_supervisor'
@@ -38,3 +40,10 @@ def warranty_end(start, period, unit):
     delta = {'day': relativedelta(days=period), 'month': relativedelta(months=period)}.get(
         unit, relativedelta(years=period))
     return start + delta
+
+CLAIM_ISSUES = [
+    ('bubbles', 'فقاعات'), ('peeling', 'تقشر / انفصال'), ('discoloration', 'تغير لون'),
+    ('cracks', 'تشقق'), ('scratches', 'خدوش'), ('other', 'أخرى'),
+]
+GROUP_CLAIM = 'yousentech_wo_v4.group_wo_warranty_claim'
+GROUP_MANAGER = 'yousentech_wo_v4.group_wo_warranty_manager'
