@@ -219,8 +219,8 @@ class WofWarrantyClaim(models.Model):
                 raise ValidationError(_('أضف سطور الضمان التي فيها المشكلة.'))
             pending = claim.line_ids.filtered(lambda line: line.decision == 'pending')
             if pending:
-                raise ValidationError(_('حدد القرار لكل السطور: %s.') % '، '.join(
-                    pending.mapped('warranty_line_id.service_label')))
+                raise ValidationError(_('حدد القرار لكل سطر بزر «مشمول» أو «غير مشمول» في السطر، ثم اعتمد. '
+                                        'بانتظار القرار: %s.') % '، '.join(pending.mapped('warranty_line_id.service_label')))
             missing = claim.line_ids.filtered(lambda line: line.decision == 'not_covered' and not line.reason)
             if missing:
                 raise ValidationError(_('اكتب سبب عدم الشمول: %s.') % '، '.join(
@@ -494,6 +494,22 @@ class WofWarrantyClaimLine(models.Model):
         if any(line.claim_id.state != 'draft' for line in self):
             raise UserError(_('تُحذف السطور وأمر التغيير مسودة فقط.'))
         return super().unlink()
+
+    def _wof_set_decision(self, decision):
+        for line in self:
+            if line.claim_id.state != 'draft':
+                raise UserError(_('القرار يتغير قبل اعتماده فقط.'))
+            if decision == 'not_covered' and not line.reason:
+                raise ValidationError(_('اكتب «سبب القرار» للسطر «%s» ثم اضغط «غير مشمول».') % (
+                    line.warranty_line_id.service_label))
+            line.write({'decision': decision})
+        return True
+
+    def action_mark_covered(self):
+        return self._wof_set_decision('covered')
+
+    def action_mark_not_covered(self):
+        return self._wof_set_decision('not_covered')
 
     def _wof_check_decider(self):
         if not self.env.user.has_group(GROUP_SUPERVISOR):

@@ -17,10 +17,14 @@
                 <field name="date_end" optional="hide"/>
                 <field name="issue" readonly="claim_state != 'draft'"/>
                 <field name="issue_note" optional="hide" readonly="claim_state != 'draft'"/>
-                <field name="decision" readonly="not can_decide"
+                <field name="decision" widget="badge" readonly="1"
                        decoration-success="decision == 'covered'" decoration-danger="decision == 'not_covered'"
                        decoration-warning="decision == 'pending'"/>
-                <field name="reason" readonly="not can_decide" required="decision == 'not_covered'"/>
+                <button name="action_mark_covered" type="object" string="مشمول" icon="fa-check"
+                        class="btn-sm btn-outline-success" invisible="not can_decide or decision == 'covered'"/>
+                <button name="action_mark_not_covered" type="object" string="غير مشمول" icon="fa-times"
+                        class="btn-sm btn-outline-danger" invisible="not can_decide or decision == 'not_covered'"/>
+                <field name="reason" readonly="not can_decide" placeholder="السبب (لازم لغير المشمول)"/>
                 <field name="new_film_id" options="{'no_create': True}"
                        readonly="claim_state not in ('draft', 'approved') or decision == 'not_covered'"/>
                 <field name="product_id" optional="hide" options="{'no_create': True}"
@@ -82,7 +86,7 @@
                     </div>
 
                     <div class="wof_order_hint" invisible="state != 'draft'">
-                        اختر السيارة، ثم سطور الضمان السارية التي فيها المشكلة (من أي شهادة)، وصِف المشكلة وأرفق الصور. يقرر مشرف الضمان لكل سطر: مشمول أو غير مشمول.
+                        أضف سطور الضمان السارية التي فيها المشكلة (من أي شهادة)، وصِف المشكلة وأرفق الصور. ثم يضغط مشرف الضمان في كل سطر «مشمول» أو «غير مشمول» (مع السبب)، ثم «اعتماد القرار».
                     </div>
                     <div class="wof_order_hint" invisible="state != 'approved'">
                         حدد الفنيين والفيلم البديل لكل سطر مشمول، ثم «تنفيذ التغيير». لا يدفع العميل شيئًا.

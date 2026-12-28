@@ -100,6 +100,21 @@ class TestWarrantyClaim(base.TestWarranty):
         claim = self.new_claim(order)
         with self.assertRaises(ValidationError):
             claim.action_approve()  # still pending
+        line = claim.line_ids
+        with self.assertRaises(ValidationError):
+            line.action_mark_not_covered()  # needs a reason first
+        line.reason = 'خدش خارجي'
+        line.action_mark_not_covered()
+        self.assertEqual(line.decision, 'not_covered')
+        line.action_mark_covered()
+        self.assertEqual(line.decision, 'covered')
+        claim.action_approve()
+        with self.assertRaises(UserError):
+            line.action_mark_not_covered()
+        recorder = self.plain_user('yousentech_wo_v4.group_wo_warranty_claim')
+        other = self.new_claim(self.deliver_order(plate='ABJ 99'), user=recorder)
+        with self.assertRaises(AccessError):
+            other.line_ids.action_mark_covered()
 
     # ------------------------------------------------------------ rights
     def test_rights(self):
