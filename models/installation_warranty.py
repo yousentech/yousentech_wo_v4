@@ -204,6 +204,11 @@ class WofWarrantyLine(models.Model):
                 part = '%s (%s)' % (part, line.area_id.name)
             line.service_label = ' · '.join(filter(None, [line.service_type_id.name, part]))
 
+    @api.depends('service_label', 'warranty_id.name')
+    def _compute_display_name(self):
+        for line in self:
+            line.display_name = '%s · %s' % (line.warranty_id.name or '', line.service_label or '')
+
     @api.depends('date_end', 'state')
     def _compute_days_left(self):
         today = fields.Date.context_today(self)

@@ -7,7 +7,7 @@
         <field name="model">wof.installation.order.line</field>
         <field name="arch" type="xml">
             <tree string="مدة ضمان الخدمات" editable="bottom" create="0" delete="0"
-                  decoration-muted="warranty_period == 0" decoration-info="warranty_custom">
+                  decoration-muted="warranty_period == 0">
                 <field name="company_id" column_invisible="True"/>
                 <field name="order_id" column_invisible="True"/>
                 <field name="available_car_part_ids" column_invisible="True"/>
@@ -65,8 +65,7 @@
         <field name="model">wof.warranty.event</field>
         <field name="arch" type="xml">
             <tree string="أحداث الضمان" create="0" edit="0" delete="0"
-                  decoration-danger="event_type == 'cancel'" decoration-muted="event_type == 'expire'"
-                  decoration-info="event_type in ('replace', 'restore')">
+                  decoration-muted="event_type == 'expire'">
                 <field name="occurred_at"/>
                 <field name="event_type"/>
                 <field name="warranty_id" optional="hide"/>
@@ -83,8 +82,7 @@
         <field name="model">wof.warranty.line</field>
         <field name="arch" type="xml">
             <tree string="سطور الضمان" create="0" edit="0" delete="0"
-                  decoration-success="state == 'active'" decoration-warning="state == 'expired'"
-                  decoration-info="state == 'replaced'" decoration-muted="state == 'cancelled'">
+                  decoration-muted="state in ('replaced', 'cancelled')">
                 <field name="service_label"/>
                 <field name="film_category_id"/>
                 <field name="warranty_id"/>
@@ -106,29 +104,50 @@
         <field name="name">wof.warranty.line.form</field>
         <field name="model">wof.warranty.line</field>
         <field name="arch" type="xml">
-            <form string="سطر ضمان" create="0" edit="0" delete="0">
+            <form string="سطر ضمان" create="0" edit="0" delete="0" class="wof_order_form wof_warranty_form">
                 <header>
                     <field name="state" widget="statusbar" statusbar_visible="active,expired"/>
                 </header>
-                <sheet>
-                    <div class="oe_title"><h2><field name="service_label"/></h2></div>
-                    <group>
-                        <group string="الضمان">
-                            <field name="warranty_id"/>
-                            <field name="film_category_id"/>
-                            <field name="product_id" invisible="not product_id"/>
-                            <field name="period_label"/>
-                            <field name="date_start"/>
-                            <field name="date_end"/>
-                            <field name="days_left" invisible="state != 'active'"/>
-                        </group>
-                        <group string="السيارة">
-                            <field name="vehicle_id"/>
-                            <field name="partner_id"/>
-                            <field name="order_id"/>
-                            <field name="replaced_by_id" invisible="not replaced_by_id"/>
-                        </group>
-                    </group>
+                <sheet class="wof_order_sheet">
+                    <field name="company_id" invisible="1"/>
+                    <div class="wof_order_hero">
+                        <div class="wof_hero_title">
+                            <small>سطر ضمان</small>
+                            <h1><field name="service_label" readonly="1"/></h1>
+                        </div>
+                        <field name="state" widget="badge" readonly="1" class="wof_hero_paystate"
+                               decoration-success="state == 'active'" decoration-warning="state == 'expired'"
+                               decoration-info="state == 'replaced'" decoration-muted="state == 'cancelled'"/>
+                        <span class="wof_hero_space"/>
+                        <div class="wof_hero_fig"><small>المدة</small><field name="period_label" readonly="1"/></div>
+                        <div class="wof_hero_fig"><small>من</small><field name="date_start" readonly="1"/></div>
+                        <div class="wof_hero_fig is-total"><small>إلى</small><field name="date_end" readonly="1"/></div>
+                        <div class="wof_hero_fig is-due" invisible="state != 'active'"><small>المتبقي (يوم)</small><field name="days_left" readonly="1"/></div>
+                    </div>
+                    <div class="wof_order_cards is-three">
+                        <div class="wof_order_card">
+                            <separator string="الضمان"/>
+                            <group>
+                                <field name="warranty_id"/>
+                                <field name="film_category_id"/>
+                                <field name="product_id" invisible="not product_id"/>
+                            </group>
+                        </div>
+                        <div class="wof_order_card">
+                            <separator string="السيارة"/>
+                            <group>
+                                <field name="vehicle_id"/>
+                                <field name="partner_id"/>
+                                <field name="order_id"/>
+                            </group>
+                        </div>
+                        <div class="wof_order_card" invisible="not replaced_by_id">
+                            <separator string="الاستبدال"/>
+                            <group>
+                                <field name="replaced_by_id"/>
+                            </group>
+                        </div>
+                    </div>
                 </sheet>
             </form>
         </field>
@@ -191,48 +210,68 @@
         <field name="name">wof.warranty.form</field>
         <field name="model">wof.warranty</field>
         <field name="arch" type="xml">
-            <form string="شهادة ضمان" create="0" edit="0" delete="0">
+            <form string="شهادة ضمان" create="0" edit="0" delete="0" class="wof_order_form wof_warranty_form">
                 <header>
                     <button name="action_print_certificate" type="object" string="طباعة الشهادة" icon="fa-print"
                             class="btn-primary" invisible="state == 'cancelled'"/>
                     <field name="state" widget="statusbar"/>
                 </header>
-                <sheet>
+                <sheet class="wof_order_sheet">
+                    <field name="company_id" invisible="1"/>
+                    <div class="wof_order_hero">
+                        <div class="wof_hero_title">
+                            <small>شهادة ضمان</small>
+                            <h1><field name="name" readonly="1"/></h1>
+                        </div>
+                        <span class="wof_hero_tag"><field name="active_count" readonly="1"/> سطر ساري</span>
+                        <field name="status" widget="badge" readonly="1" class="wof_hero_paystate"
+                               decoration-success="status == 'active'" decoration-warning="status == 'expired'"
+                               decoration-muted="status == 'cancelled'"/>
+                        <span class="wof_hero_space"/>
+                        <div class="wof_hero_fig"><small>العميل</small><field name="partner_id" readonly="1" options="{'no_open': True}"/></div>
+                        <div class="wof_hero_fig"><small>اللوحة</small><field name="vehicle_plate" readonly="1"/></div>
+                        <div class="wof_hero_fig"><small>تاريخ التسليم</small><field name="issue_date" readonly="1"/></div>
+                        <div class="wof_hero_fig is-total" invisible="not next_end"><small>أقرب انتهاء</small><field name="next_end" readonly="1"/></div>
+                        <div class="wof_hero_fig is-due" invisible="not expiring_count"><small>تنتهي خلال 90 يوم</small><field name="expiring_count" readonly="1"/></div>
+                    </div>
+
                     <div class="oe_button_box" name="button_box">
                         <button name="action_view_vehicle_lines" type="object" class="oe_stat_button" icon="fa-car"
                                 invisible="not vehicle_id">
                             <div class="o_stat_info"><span class="o_stat_text">ملف ضمانات السيارة</span></div>
                         </button>
                     </div>
-                    <div class="oe_title">
-                        <span class="text-muted">شهادة ضمان</span>
-                        <h1><field name="name"/></h1>
+
+                    <div class="wof_order_hint" invisible="state != 'cancelled'">
+                        <i class="fa fa-ban me-1" title="ملغاة"/> <field name="cancel_reason" readonly="1" class="d-inline"/>
                     </div>
-                    <div class="alert alert-secondary" role="alert" invisible="state != 'cancelled'">
-                        <field name="cancel_reason"/>
+
+                    <div class="wof_order_layout">
+                        <div class="wof_order_main">
+                            <div class="wof_order_step_head mt-2"><h2>سطور الضمان</h2><p>كل خدمة ومكوّن بمدته وتاريخ نهايته.</p></div>
+                            <field name="line_ids" nolabel="1" context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_line_tree'}"/>
+                            <div class="wof_order_step_head mt-4"><h2>الأحداث</h2><p>كل ما جرى على الشهادة، لا يُعدَّل ولا يُحذف.</p></div>
+                            <field name="event_ids" nolabel="1" context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_event_tree'}"/>
+                        </div>
+                        <div class="wof_order_side">
+                            <div class="wof_order_card">
+                                <separator string="العميل والسيارة"/>
+                                <group>
+                                    <field name="partner_id"/>
+                                    <field name="vehicle_id"/>
+                                    <field name="vehicle_plate"/>
+                                </group>
+                            </div>
+                            <div class="wof_order_card">
+                                <separator string="أمر التركيب"/>
+                                <group>
+                                    <field name="order_id"/>
+                                    <field name="issue_date"/>
+                                    <field name="company_id" groups="base.group_multi_company"/>
+                                </group>
+                            </div>
+                        </div>
                     </div>
-                    <group>
-                        <group>
-                            <field name="partner_id"/>
-                            <field name="vehicle_id"/>
-                            <field name="vehicle_plate"/>
-                        </group>
-                        <group>
-                            <field name="order_id"/>
-                            <field name="issue_date"/>
-                            <field name="company_id" invisible="1"/>
-                            <field name="active_count"/>
-                            <field name="next_end"/>
-                        </group>
-                    </group>
-                    <notebook>
-                        <page string="سطور الضمان" name="lines">
-                            <field name="line_ids" context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_line_tree'}"/>
-                        </page>
-                        <page string="الأحداث" name="events">
-                            <field name="event_ids" context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_event_tree'}"/>
-                        </page>
-                    </notebook>
                 </sheet>
             </form>
         </field>
