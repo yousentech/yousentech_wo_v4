@@ -12,37 +12,52 @@
     <!-- Same look as the order print (wof_print): the company layout, or the
          ready-made header image across the page when one is uploaded. -->
     <template id="report_wof_warranty_body">
-        <div class="page wof_print" dir="rtl" style="direction: rtl; text-align: right; font-size: 12px;">
-            <div t-if="terms['header']" style="margin-bottom: 12px;">
+        <div class="page wof_print" dir="rtl" style="direction: rtl; text-align: right; font-size: 12.5px; line-height: 1.7; color: #16232A;">
+            <style>
+                .wof_w_box { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid #E2E8F0; border-radius: 8px; }
+                .wof_w_box td { padding: 10px 14px; vertical-align: top; }
+                .wof_w_lbl { display: block; color: #64748B; font-size: 11px; font-weight: bold; }
+                .wof_w_val { display: block; font-size: 13.5px; font-weight: bold; }
+                .wof_w_lines { width: 100%; border-collapse: collapse; }
+                .wof_w_lines th { background: #F1F5F9; color: #334155; font-size: 11.5px; padding: 9px 12px; text-align: right; border-bottom: 1px solid #CBD5E1; }
+                .wof_w_lines td { padding: 11px 12px; border-bottom: 1px solid #E2E8F0; text-align: right; vertical-align: top; }
+                .wof_w_sec { margin: 22px 0 8px; font-size: 13px; font-weight: bold; color: #0A5252; }
+                .wof_terms ul, .wof_terms ol { padding: 0; margin: 4px 0; list-style-position: inside; }
+                .wof_terms p { margin: 0 0 4px; }
+            </style>
+
+            <div t-if="terms['header']" style="margin-bottom: 18px;">
                 <img t-att-src="image_data_uri(terms['header'])" style="width: 100%; max-height: 150px; object-fit: contain;" alt="ترويسة المركز"/>
             </div>
-            <h3 style="margin: 0 0 4px;">شهادة ضمان <span t-field="o.name"/>
-                <span t-if="o.state == 'cancelled'" style="color: #B91C1C;"> (ملغاة)</span></h3>
-            <p style="color: #64748B; margin: 0 0 12px;">
-                تاريخ التسليم: <span t-field="o.issue_date"/>
-                · أمر التركيب: <span t-field="o.order_id"/>
-                · الفرع: <span t-field="o.company_id"/>
-            </p>
 
-            <table class="table table-sm table-borderless" style="margin-bottom: 12px; border: 1px solid #E2E8F0;">
+            <div style="text-align: center; margin: 8px 0 22px;">
+                <div style="font-size: 26px; font-weight: bold; color: #0A5252; line-height: 1.3;">شهادة ضمان</div>
+                <div style="color: #64748B; font-size: 12px; letter-spacing: .5px;" dir="ltr">Warranty Certificate · <t t-esc="o.name"/></div>
+                <div t-if="o.state == 'cancelled'" style="color: #B91C1C; font-weight: bold; margin-top: 4px;">ملغاة<t t-if="o.cancel_reason">: <t t-esc="o.cancel_reason"/></t></div>
+            </div>
+
+            <table class="wof_w_box">
                 <tr>
-                    <td style="width: 50%;"><b>العميل:</b> <span t-field="o.partner_id"/><br/>
-                        <b>الجوال:</b> <span t-esc="o.order_id.partner_mobile or ''"/></td>
-                    <td><b>السيارة:</b> <span t-esc="o.order_id.vehicle_manufacturer_id.name or ''"/> <span t-esc="o.order_id.vehicle_model_id.name or ''"/> <span t-esc="o.order_id.vehicle_year_id.display_name or ''"/>
-                        <t t-if="o.order_id.vehicle_color_id"> · <span t-field="o.order_id.vehicle_color_id"/></t><br/>
-                        <b>اللوحة:</b> <span t-esc="o.vehicle_plate or '—'"/>
-                        <t t-if="o.order_id.vehicle_vin"> · <b>الهيكل:</b> <span t-esc="o.order_id.vehicle_vin"/></t></td>
+                    <td style="width: 34%; border-bottom: 1px solid #E2E8F0; border-left: 1px solid #E2E8F0;"><span class="wof_w_lbl">العميل</span><span class="wof_w_val" t-esc="o.partner_id.name"/></td>
+                    <td style="width: 33%; border-bottom: 1px solid #E2E8F0; border-left: 1px solid #E2E8F0;"><span class="wof_w_lbl">الجوال</span><span class="wof_w_val" t-esc="o.order_id.partner_mobile or o.partner_id.mobile or o.partner_id.phone or '—'"/></td>
+                    <td style="width: 33%; border-bottom: 1px solid #E2E8F0;"><span class="wof_w_lbl">تاريخ التسليم</span><span class="wof_w_val" t-field="o.issue_date"/></td>
+                </tr>
+                <tr>
+                    <td style="border-left: 1px solid #E2E8F0;"><span class="wof_w_lbl">السيارة</span><span class="wof_w_val"><t t-esc="o.order_id.vehicle_manufacturer_id.name or ''"/> <t t-esc="o.order_id.vehicle_model_id.name or ''"/> <t t-esc="o.order_id.vehicle_year_id.display_name or ''"/><t t-if="o.order_id.vehicle_color_id"> · <t t-esc="o.order_id.vehicle_color_id.name"/></t></span></td>
+                    <td style="border-left: 1px solid #E2E8F0;"><span class="wof_w_lbl">اللوحة</span><span class="wof_w_val" t-esc="o.vehicle_plate or '—'"/></td>
+                    <td><span class="wof_w_lbl">أمر التركيب</span><span class="wof_w_val" t-esc="o.order_id.name"/></td>
                 </tr>
             </table>
 
-            <table class="table table-sm" style="border: 1px solid #E2E8F0;">
-                <thead style="background: #F1F5F9;">
+            <div class="wof_w_sec">الخدمات المضمونة</div>
+            <table class="wof_w_lines" style="border: 1px solid #E2E8F0;">
+                <thead>
                     <tr>
-                        <th>الخدمة / المكوّن</th>
-                        <th>الفيلم</th>
-                        <th>مدة الضمان</th>
-                        <th>من</th>
-                        <th>إلى</th>
+                        <th style="width: 32%;">الخدمة / المكوّن</th>
+                        <th style="width: 24%;">الفيلم</th>
+                        <th style="width: 14%;">مدة الضمان</th>
+                        <th style="width: 15%;">من</th>
+                        <th style="width: 15%;">إلى</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -50,33 +65,38 @@
                         <tr t-att-style="'color: #94A3B8;' if line.state in ('cancelled', 'replaced') else ''">
                             <td><b t-esc="line.car_part_id.name"/>
                                 <t t-if="line.state != 'active'"> (<t t-esc="dict(line._fields['state'].selection).get(line.state)"/>)</t><br/>
-                                <small style="color: #64748B;" t-esc="line.service_type_id.name"/>
-                                <small t-if="line.area_id and line.area_id != line.car_part_id" style="color: #64748B;"> · <t t-esc="line.area_id.name"/></small></td>
+                                <span style="color: #64748B; font-size: 11.5px;"><t t-esc="line.service_type_id.name"/><t t-if="line.area_id and line.area_id != line.car_part_id"> · <t t-esc="line.area_id.name"/></t></span></td>
                             <td t-esc="line.film_category_id.name or ''"/>
-                            <td t-esc="line.period_label"/>
+                            <td><b t-esc="line.period_label"/></td>
                             <td><span t-field="line.date_start"/></td>
-                            <td><span t-field="line.date_end"/></td>
+                            <td><b t-field="line.date_end"/></td>
                         </tr>
                     </t>
                 </tbody>
             </table>
 
-            <div t-if="terms['mode'] == 'image' and terms['image']" style="margin-top: 12px;">
-                <img t-att-src="image_data_uri(terms['image'])" style="width: 100%;" alt="شروط الضمان"/>
-            </div>
-            <div t-elif="terms['mode'] == 'html' and terms['html']" style="margin-top: 12px;">
-                <b>شروط الضمان</b>
-                <div class="wof_terms" style="direction: rtl; text-align: right; color: #334155;" t-out="terms['html']"/>
-            </div>
+            <t t-if="(terms['mode'] == 'image' and terms['image']) or (terms['mode'] == 'html' and terms['html'])">
+                <div class="wof_w_sec">شروط الضمان</div>
+                <div t-if="terms['mode'] == 'image'">
+                    <img t-att-src="image_data_uri(terms['image'])" style="width: 100%;" alt="شروط الضمان"/>
+                </div>
+                <div t-else="" class="wof_terms" style="direction: rtl; text-align: right; color: #334155; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px;" t-out="terms['html']"/>
+            </t>
 
-            <table class="table table-borderless" style="margin-top: 28px;">
+            <table style="width: 100%; margin-top: 40px; page-break-inside: avoid;">
                 <tr>
-                    <td style="width: 33%;"><b>توقيع العميل</b><div style="border-bottom: 1px solid #CBD5E1; height: 36px;"/></td>
-                    <td style="width: 33%;"><b>المسؤول</b><div style="border-bottom: 1px solid #CBD5E1; height: 36px;"/></td>
-                    <td style="width: 33%;"><b>الختم</b></td>
+                    <td style="width: 30%; vertical-align: top;"><b>توقيع العميل</b><div style="border-bottom: 1px solid #CBD5E1; height: 44px;"/></td>
+                    <td style="width: 5%;"/>
+                    <td style="width: 30%; vertical-align: top;"><b>المسؤول</b><div style="border-bottom: 1px solid #CBD5E1; height: 44px;"/></td>
+                    <td style="width: 5%;"/>
+                    <td style="width: 30%; text-align: center; vertical-align: top;"><b>الختم</b>
+                        <div style="width: 96px; height: 64px; margin: 6px auto 0; border: 1px dashed #CBD5E1; border-radius: 50%;"/></td>
                 </tr>
             </table>
-            <style>.wof_terms ul, .wof_terms ol { padding: 0; margin: 4px 0; list-style-position: inside; } .wof_terms p { margin: 0 0 4px; }</style>
+
+            <div style="margin-top: 26px; padding-top: 8px; border-top: 1px solid #E2E8F0; color: #64748B; font-size: 11px;">
+                صدرت تلقائيًا عند تسليم السيارة · يُقدَّم الضمان بإبراز هذه الشهادة أو رقمها أو لوحة السيارة في أي فرع.
+            </div>
         </div>
     </template>
 
