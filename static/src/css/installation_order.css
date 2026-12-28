@@ -485,3 +485,10 @@
 .o_form_view.wof_warranty_form .wof_tl_body b { color: var(--wo-ink); font-weight: 700; }
 .o_form_view.wof_warranty_form .wof_tl_body span { color: #3D4D52; }
 .o_form_view.wof_warranty_form .wof_tl_body small { color: var(--wo-muted); }
+/* In the side column: compact. */
+.o_form_view.wof_warranty_form .wof_tl_card .wof_tl::before { inset-inline-start: 12px; }
+.o_form_view.wof_warranty_form .wof_tl_card .wof_tl_item { gap: 10px; padding-bottom: 10px; }
+.o_form_view.wof_warranty_form .wof_tl_card .wof_tl_dot { flex-basis: 26px; width: 26px; height: 26px; font-size: .8rem; }
+.o_form_view.wof_warranty_form .wof_tl_card .wof_tl_body { padding: 6px 10px; border-radius: 10px; font-size: .88rem; line-height: 1.5; }
+.o_form_view.wof_warranty_form .wof_tl_card .wof_tl_body small { font-size: .78rem; }
+.o_form_view.wof_warranty_form .wof_tl_card .o_field_html { max-height: 560px; overflow-y: auto; }

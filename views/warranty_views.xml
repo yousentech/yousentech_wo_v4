@@ -292,10 +292,12 @@
                         <div class="wof_order_main">
                             <div class="wof_order_step_head mt-2"><h2>سطور الضمان</h2><p>كل خدمة ومكوّن بمدته وتاريخ نهايته.</p></div>
                             <field name="line_ids" nolabel="1" context="{'tree_view_ref': 'yousentech_wo_v4.view_wof_warranty_line_tree'}"/>
-                            <div class="wof_order_step_head mt-4"><h2>الخط الزمني</h2><p>قصة الشهادة بالترتيب: تغييرات المدة قبل التسليم ثم كل ما جرى عليها. لا يُعدَّل ولا يُحذف.</p></div>
-                            <field name="timeline_html" nolabel="1" readonly="1" class="wof_tl_field"/>
                         </div>
                         <div class="wof_order_side">
+                            <div class="wof_order_card wof_tl_card">
+                                <separator string="الخط الزمني"/>
+                                <field name="timeline_html" nolabel="1" readonly="1" class="wof_tl_field"/>
+                            </div>
                             <div class="wof_order_card">
                                 <separator string="العميل والسيارة"/>
                                 <group>
