@@ -494,3 +494,11 @@
 .o_form_view.wof_warranty_form .wof_tl_card .o_field_html { max-height: calc(100vh - 300px); min-height: 200px; overflow-y: auto; }
 .o_form_view.wof_warranty_form .wof_order_main .wof_order_cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
 .o_form_view.wof_warranty_form .wof_order_main .wof_order_cards > .wof_order_card { align-self: stretch; margin: 0; }
+
+/* Warranty screens: breathing room inside the main panel, and card titles on a soft teal band. */
+.o_form_view.wof_warranty_form .wof_order_main { padding: 16px 20px 20px; }
+.o_form_view.wof_warranty_form .wof_order_card { overflow: hidden; }
+.o_form_view.wof_warranty_form .wof_order_card > .o_horizontal_separator {
+    margin: -14px -16px 12px !important; padding: 11px 16px !important;
+    background: var(--wo-teal-tint); color: var(--wo-teal-dark); border-bottom: 1px solid var(--wo-line);
+}
