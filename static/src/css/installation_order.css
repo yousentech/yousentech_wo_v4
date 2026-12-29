@@ -491,4 +491,6 @@
 .o_form_view.wof_warranty_form .wof_tl_card .wof_tl_dot { flex-basis: 26px; width: 26px; height: 26px; font-size: .8rem; }
 .o_form_view.wof_warranty_form .wof_tl_card .wof_tl_body { padding: 6px 10px; border-radius: 10px; font-size: .88rem; line-height: 1.5; }
 .o_form_view.wof_warranty_form .wof_tl_card .wof_tl_body small { font-size: .78rem; }
-.o_form_view.wof_warranty_form .wof_tl_card .o_field_html { max-height: 560px; overflow-y: auto; }
+.o_form_view.wof_warranty_form .wof_tl_card .o_field_html { max-height: calc(100vh - 300px); min-height: 200px; overflow-y: auto; }
+.o_form_view.wof_warranty_form .wof_order_main .wof_order_cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.o_form_view.wof_warranty_form .wof_order_main .wof_order_cards > .wof_order_card { align-self: stretch; margin: 0; }
