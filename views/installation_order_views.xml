@@ -477,6 +477,7 @@
                             <h1><field name="name" readonly="1"/></h1>
                         </div>
                         <span class="wof_hero_tag"><field name="service_count" readonly="1"/> خدمة</span>
+                        <span class="wof_hero_tag wof_hero_tag_warranty" invisible="not warranty_claim_id"><i class="fa fa-refresh me-1" title="من تغيير على الضمان"/>من تغيير على الضمان</span>
                         <field name="payment_status" widget="badge" readonly="1" class="wof_hero_paystate" invisible="wof_technician_view"
                                decoration-success="payment_status == 'paid'" decoration-warning="payment_status in ('not_paid', 'partial')"
                                decoration-info="payment_status == 'refunded'"/>
@@ -530,6 +531,12 @@
                                 groups="yousentech_wo_v4.group_wo_supervisor,yousentech_wo_v4.group_wo_manager">
                             <field name="commission_count" widget="statinfo" string="العمولات"/>
                         </button>
+                    </div>
+                    <div class="alert alert-info py-2 wof_from_claim" role="alert" invisible="not warranty_claim_id">
+                        <i class="fa fa-refresh me-1" title="من تغيير على الضمان"/>
+                        <strong>أمر مدفوع من أمر التغيير على الضمان <field name="warranty_claim_id" readonly="1" class="d-inline"/></strong>
+                        — خدمات لم يشملها الضمان ويدفعها العميل: <field name="warranty_claim_note" readonly="1" class="d-inline"/>.
+                        بلّغ العميل بالسعر؛ إن وافق أكمل الأمر بالتسلسل المعتاد، وإن رفض ألغِ الأمر.
                     </div>
 
                     <field name="wof_hidden_fields" invisible="1"/>

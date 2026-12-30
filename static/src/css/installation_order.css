@@ -503,3 +503,14 @@
     background: var(--wo-teal-tint); color: var(--wo-teal-dark); border-bottom: 1px solid var(--wo-line);
 }
 .o_form_view.wof_warranty_form .o_list_renderer .wof_decide_btn { padding: 2px 8px; margin-inline-end: 4px; }
+
+/* Paid order that came from a warranty change order */
+.o_form_view.wof_order_form .wof_hero_tag.wof_hero_tag_warranty { background: #3A2F55; color: #CDBBFF; }
+.o_form_view.wof_order_form .wof_from_claim { border-radius: 10px; }
+.o_form_view.wof_order_form .wof_from_claim .o_field_widget { display: inline; }
+
+/* Decision picked in the line itself (warranty change order) */
+.wof_warranty_form .o_field_selection_badge > div { margin-bottom: 0 !important; flex-wrap: nowrap !important; }
+.wof_warranty_form .o_field_selection_badge .o_selection_badge { margin-bottom: 0 !important; padding: 1px 10px; border-radius: 99px; font-size: .78rem; background: #fff; color: var(--wo-muted, #5F6B70); border: 1px solid var(--wo-line, #D9E2E1); }
+.wof_warranty_form .o_field_selection_badge .o_selection_badge:first-child.active { background: #1E8E5A; border-color: #1E8E5A; color: #fff; }
+.wof_warranty_form .o_field_selection_badge .o_selection_badge:last-child.active { background: #C0392B; border-color: #C0392B; color: #fff; }

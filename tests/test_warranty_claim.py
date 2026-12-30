@@ -102,8 +102,28 @@ class TestWarrantyClaim(base.TestWarranty):
         self.assertIn(claim.name, paid.customer_notes)
         with self.assertRaises(UserError):
             claim.action_create_paid_order()
+        self.assertEqual((claim.paid_order_state, claim.paid_order_amount), ('draft', paid.amount_total))
+        self.assertIn('خدش من غسيل خارجي', paid.warranty_claim_note)
+        # A draft paid order (customer not answered yet) blocks closing and cancelling.
+        with self.assertRaises(ValidationError):
+            claim.action_done()
+        with self.assertRaises(UserError):
+            claim.action_cancel()
+        # Customer declined: the order is cancelled, a new one may be made later.
+        paid.write({'cancellation_reason': 'العميل لم يوافق على السعر'})
+        paid.action_cancel()
+        self.assertEqual(claim.paid_order_state, 'cancelled')
+        claim.action_create_paid_order()
+        second = claim.paid_order_id
+        self.assertNotEqual(second, paid)
+        # Customer agreed: the order goes on with its usual flow.
+        second.action_confirm_arrival()
+        self.assertNotEqual(second.state, 'draft')
+        self.assertIn(second.name, ' '.join(claim.message_ids.mapped('body')))
         # Nothing covered: the change order closes without re-installation.
         claim.action_done()
+        with self.assertRaises(UserError):
+            claim.action_create_paid_order()
         self.assertEqual(claim.state, 'done')
         self.assertEqual(order.warranty_id.line_ids.state, 'active')
         self.assertFalse(claim.picking_id)

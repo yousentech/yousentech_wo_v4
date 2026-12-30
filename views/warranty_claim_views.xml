@@ -17,14 +17,14 @@
                 <field name="date_end" optional="hide"/>
                 <field name="issue" readonly="claim_state != 'draft'"/>
                 <field name="issue_note" optional="hide" readonly="claim_state != 'draft'"/>
-                <field name="decision" widget="badge" readonly="1"
+                <field name="decision" widget="badge" readonly="1" column_invisible="parent.state == 'draft'" width="110px"
                        decoration-success="decision == 'covered'" decoration-danger="decision == 'not_covered'"
                        decoration-warning="decision == 'pending'"/>
-                <button name="action_mark_covered" type="object" title="مشمول" icon="fa-check"
-                        class="btn-sm btn-outline-success wof_decide_btn" invisible="not can_decide or decision == 'covered'"/>
-                <button name="action_mark_not_covered" type="object" title="غير مشمول (اكتب السبب أولًا)" icon="fa-times"
-                        class="btn-sm btn-outline-danger wof_decide_btn" invisible="not can_decide or decision == 'not_covered'"/>
-                <field name="reason" readonly="not can_decide" placeholder="السبب (لازم لغير المشمول)"/>
+                <field name="decision_choice" string="القرار" widget="selection_badge" options="{'size': 'sm'}"
+                       column_invisible="parent.state != 'draft'" readonly="not can_decide" width="170px"
+                       decoration-success="decision == 'covered'" decoration-danger="decision == 'not_covered'"/>
+                <field name="reason" readonly="not can_decide" required="decision_choice == 'not_covered'"
+                       placeholder="السبب (لازم لغير المشمول)"/>
                 <field name="new_film_id" options="{'no_create': True}"
                        readonly="claim_state not in ('draft', 'approved')"/>
                 <field name="product_id" optional="hide" options="{'no_create': True}"
@@ -48,13 +48,13 @@
                     <button name="action_approve" type="object" string="اعتماد القرار" class="btn-primary"
                             invisible="state != 'draft'" groups="yousentech_wo_v4.group_wo_warranty_supervisor"/>
                     <button name="action_done" type="object" string="تنفيذ التغيير" class="btn-primary"
-                            invisible="state != 'approved' or not covered_count"
+                            invisible="state != 'approved' or not covered_count or paid_order_draft"
                             confirm="سيُصرف الفيلم من المخزن، ويُستبدل الضمان القديم بسطر جديد. متابعة؟"/>
                     <button name="action_done" type="object" string="إغلاق الأمر" class="btn-primary"
-                            invisible="state != 'approved' or covered_count"
+                            invisible="state != 'approved' or covered_count or paid_order_draft"
                             confirm="لا توجد سطور مشمولة: يُغلق أمر التغيير بقراراته دون إعادة تركيب. متابعة؟"/>
                     <button name="action_create_paid_order" type="object" string="أمر تركيب مدفوع لغير المشمول"
-                            invisible="state not in ('approved', 'done') or not not_covered_count or paid_order_id"/>
+                            invisible="state != 'approved' or not not_covered_count or (paid_order_id and paid_order_state != 'cancelled')"/>
                     <button name="action_print_inspection" type="object" string="تقرير الفحص" icon="fa-print"
                             invisible="state == 'draft'"/>
                     <button name="action_cancel" type="object" string="إلغاء" class="btn-secondary"
@@ -65,6 +65,8 @@
                 <sheet class="wof_order_sheet">
                     <field name="company_id" invisible="1"/>
                     <field name="can_decide" invisible="1"/>
+                    <field name="paid_order_draft" invisible="1"/>
+                    <field name="paid_order_currency_id" invisible="1"/>
                     <div class="wof_order_hero">
                         <div class="wof_hero_title">
                             <small>أمر تغيير على الضمان</small>
@@ -88,15 +90,24 @@
                         </button>
                         <button name="action_open_paid_order" type="object" class="oe_stat_button" icon="fa-file-text-o"
                                 invisible="not paid_order_id">
-                            <div class="o_stat_info"><span class="o_stat_text">أمر التركيب المدفوع</span></div>
+                            <div class="o_stat_info">
+                                <span class="o_stat_value"><field name="paid_order_amount" widget="monetary" readonly="1"/></span>
+                                <span class="o_stat_text" dir="rtl">الأمر المدفوع · <field name="paid_order_state" readonly="1" class="d-inline"/></span>
+                            </div>
                         </button>
                     </div>
 
                     <div class="wof_order_hint" invisible="state != 'draft'">
-                        أضف سطور الضمان السارية التي فيها المشكلة (من أي شهادة)، وصِف المشكلة وأرفق الصور. ثم يضغط مشرف الضمان في كل سطر «مشمول» أو «غير مشمول» (مع السبب)، ثم «اعتماد القرار».
+                        أضف سطور الضمان السارية التي فيها المشكلة (من أي شهادة)، وصِف المشكلة وأرفق الصور. ثم يختار مشرف الضمان في عمود القرار «مشمول» أو «غير مشمول» (مع السبب)، ثم «اعتماد القرار».
                     </div>
-                    <div class="wof_order_hint" invisible="state != 'approved'">
-                        للسطور المشمولة: حدد الفنيين والفيلم البديل ثم «تنفيذ التغيير» (لا يدفع العميل شيئًا). وغير المشمول: إن وافق العميل حدد الفنيين ثم «أمر تركيب مدفوع لغير المشمول»، وإلا «إغلاق الأمر».
+                    <div class="wof_order_hint" invisible="state != 'approved' or paid_order_draft">
+                        للسطور المشمولة: حدد الفنيين والفيلم البديل ثم «تنفيذ التغيير» (لا يدفع العميل شيئًا). وغير المشمول: حدد الفنيين ثم «أمر تركيب مدفوع لغير المشمول» ليظهر السعر للعميل، أو «إغلاق الأمر» إن لم يرغب.
+                    </div>
+                    <div class="alert alert-warning py-2" role="alert" invisible="state != 'approved' or not paid_order_draft">
+                        <i class="fa fa-hourglass-half me-1" title="بانتظار العميل"/>
+                        أمر التركيب المدفوع <field name="paid_order_id" readonly="1" class="d-inline" options="{'no_open': True}"/>
+                        مسودة بمبلغ <field name="paid_order_amount" widget="monetary" readonly="1" class="d-inline"/>.
+                        بلّغ العميل بالسعر: إن وافق أكمل الأمر من شاشته (تأكيد الموعد / الوصول)، وإن رفض ألغِه. بعدها يُغلق أمر التغيير.
                     </div>
                     <div class="wof_order_hint" invisible="state != 'cancelled'">
                         <i class="fa fa-ban me-1" title="ملغى"/> <field name="cancel_reason" readonly="1" class="d-inline"/>

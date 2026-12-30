@@ -62,6 +62,11 @@ class WofWarrantyClaim(models.Model):
     picking_id = fields.Many2one('stock.picking', string='شحنة الصرف', readonly=True, copy=False)
     paid_order_id = fields.Many2one('wof.installation.order', string='أمر التركيب المدفوع', readonly=True,
                                     copy=False)
+    paid_order_state = fields.Selection(related='paid_order_id.state', string='حالة الأمر المدفوع')
+    paid_order_amount = fields.Monetary(related='paid_order_id.amount_total', string='مبلغ الأمر المدفوع',
+                                        currency_field='paid_order_currency_id')
+    paid_order_currency_id = fields.Many2one(related='paid_order_id.currency_id')
+    paid_order_draft = fields.Boolean(compute='_compute_paid_order_draft')
     decided_by_id = fields.Many2one('res.users', string='اعتمد القرار', readonly=True, copy=False)
     decided_at = fields.Datetime(string='وقت القرار', readonly=True, copy=False)
     done_by_id = fields.Many2one('res.users', string='نفّذه', readonly=True, copy=False)
@@ -100,6 +105,11 @@ class WofWarrantyClaim(models.Model):
             self.stock_location_id = self.env['wof.installation.order']._wof_place_location(self.picking_type_id)
 
     # ------------------------------------------------------------ computes
+    @api.depends('paid_order_id.state')
+    def _compute_paid_order_draft(self):
+        for claim in self:
+            claim.paid_order_draft = claim.paid_order_id.state == 'draft'
+
     @api.depends('line_ids.decision')
     def _compute_counts(self):
         for claim in self:
@@ -219,7 +229,7 @@ class WofWarrantyClaim(models.Model):
                 raise ValidationError(_('أضف سطور الضمان التي فيها المشكلة.'))
             pending = claim.line_ids.filtered(lambda line: line.decision == 'pending')
             if pending:
-                raise ValidationError(_('حدد القرار لكل سطر بزر «مشمول» أو «غير مشمول» في السطر، ثم اعتمد. '
+                raise ValidationError(_('حدد القرار لكل سطر («مشمول» أو «غير مشمول» في عمود القرار)، ثم اعتمد. '
                                         'بانتظار القرار: %s.') % '، '.join(pending.mapped('warranty_line_id.service_label')))
             missing = claim.line_ids.filtered(lambda line: line.decision == 'not_covered' and not line.reason)
             if missing:
@@ -241,6 +251,10 @@ class WofWarrantyClaim(models.Model):
         for claim in self:
             if claim.state != 'approved':
                 raise UserError(_('ينفَّذ أمر التغيير بعد اعتماد القرار.'))
+            if claim.paid_order_id.state == 'draft':
+                raise ValidationError(_(
+                    'أمر التركيب المدفوع %s ما زال مسودة. بلّغ العميل بالسعر: إن وافق أكمل الأمر '
+                    '(تأكيد الموعد / الوصول)، وإن رفض ألغِ الأمر، ثم أغلق أمر التغيير.') % claim.paid_order_id.name)
             covered = claim.line_ids.filtered(lambda line: line.decision == 'covered')
             if not covered:
                 # Nothing to redo: the change order is closed with its decisions.
@@ -275,6 +289,9 @@ class WofWarrantyClaim(models.Model):
         for claim in self:
             if claim.state not in ('draft', 'approved'):
                 raise UserError(_('أمر التغيير %s %s.') % (claim.name, dict(CLAIM_STATES)[claim.state]))
+            if claim.paid_order_id and claim.paid_order_id.state != 'cancelled':
+                raise UserError(_('لأمر التغيير أمر تركيب مدفوع %s غير ملغى. ألغِه أولًا ثم ألغِ أمر التغيير.')
+                                % claim.paid_order_id.name)
             claim._wof_internal().write({'state': 'cancelled', 'cancel_reason': self.env.context.get(
                 'wof_cancel_reason') or _('أُلغي قبل التنفيذ')})
             claim._message_log(body=_('أُلغي أمر التغيير.'))
@@ -289,9 +306,9 @@ class WofWarrantyClaim(models.Model):
         the technicians chosen on the line. Prices come from the matrix.
         """
         self.ensure_one()
-        if self.state not in ('approved', 'done'):
-            raise UserError(_('يُنشأ أمر التركيب المدفوع بعد اعتماد القرار.'))
-        if self.paid_order_id:
+        if self.state != 'approved':
+            raise UserError(_('يُنشأ أمر التركيب المدفوع بعد اعتماد القرار وقبل إغلاق أمر التغيير.'))
+        if self.paid_order_id and self.paid_order_id.state != 'cancelled':
             raise UserError(_('أُنشئ لهذا الأمر أمر تركيب مدفوع: %s.') % self.paid_order_id.name)
         lines = self.line_ids.filtered(lambda line: line.decision == 'not_covered')
         if not lines:
@@ -409,6 +426,9 @@ class WofWarrantyClaimLine(models.Model):
     issue = fields.Selection(CLAIM_ISSUES, string='المشكلة', required=True, default='bubbles')
     issue_note = fields.Char(string='وصف المشكلة')
     decision = fields.Selection(DECISIONS, string='القرار', required=True, default='pending')
+    # What the supervisor clicks in the line itself (no save needed first): empty = pending.
+    decision_choice = fields.Selection(DECISIONS[1:], string='القرار ', compute='_compute_decision_choice',
+                                       inverse='_inverse_decision_choice')
     reason = fields.Char(string='سبب القرار')
     allowed_film_ids = fields.Many2many('wof.film.category', compute='_compute_allowed_films')
     new_film_id = fields.Many2one('wof.film.category', string='الفيلم البديل',
@@ -421,6 +441,17 @@ class WofWarrantyClaimLine(models.Model):
     available_technician_ids = fields.Many2many('hr.employee', compute='_compute_available_technicians')
     new_line_id = fields.Many2one('wof.warranty.line', string='سطر الضمان الجديد', readonly=True, copy=False)
     can_decide = fields.Boolean(compute='_compute_can_decide')
+
+    @api.depends('decision')
+    def _compute_decision_choice(self):
+        for line in self:
+            line.decision_choice = line.decision if line.decision != 'pending' else False
+
+    def _inverse_decision_choice(self):
+        for line in self:
+            decision = line.decision_choice or 'pending'
+            if line.decision != decision:
+                line.decision = decision
 
     @api.depends('claim_id.state')
     @api.depends_context('uid')
@@ -672,6 +703,30 @@ class WofOrderWarrantyClaim(models.Model):
 
     warranty_claim_id = fields.Many2one('wof.warranty.claim', string='من أمر تغيير على الضمان', readonly=True,
                                         copy=False, index=True, ondelete='set null')
+
+    warranty_claim_note = fields.Text(compute='_compute_warranty_claim_note')
+
+    @api.depends('warranty_claim_id')
+    def _compute_warranty_claim_note(self):
+        for order in self:
+            claim = order.warranty_claim_id
+            lines = claim.line_ids.filtered(lambda line: line.decision == 'not_covered')
+            order.warranty_claim_note = '، '.join(
+                '%s (%s)' % (line.warranty_line_id.service_label, line.reason or '') for line in lines) or False
+
+    def write(self, vals):
+        before = {order.id: order.state for order in self if order.warranty_claim_id} if 'state' in vals else {}
+        result = super().write(vals)
+        states = dict(self._fields['state'].selection)
+        for order in self.filtered(lambda rec: rec.id in before and before[rec.id] != rec.state):
+            # _message_log needs no access to the change order itself.
+            order.warranty_claim_id._message_log(body=_('أمر التركيب المدفوع %s: %s.') % (order.name, states[order.state]))
+        return result
+
+    def unlink(self):
+        for order in self.filtered('warranty_claim_id'):
+            order.warranty_claim_id._message_log(body=_('حُذف أمر التركيب المدفوع %s.') % order.name)
+        return super().unlink()
 
     def action_open_warranty_claim(self):
         self.ensure_one()
