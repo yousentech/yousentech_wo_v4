@@ -84,16 +84,42 @@ class TestWarrantyClaim(base.TestWarranty):
             claim.action_approve()
         claim.line_ids.write({'reason': 'خدش من غسيل خارجي'})
         claim.action_approve()
-        with self.assertRaises(ValidationError):
-            claim.action_done()  # nothing covered
         self.assertEqual(order.warranty_id.line_ids.state, 'active')
+        # The customer agrees: technicians are chosen on the not-covered line.
+        claim.line_ids.write({'technician_ids': [(6, 0, self.techs[:1].ids)]})
         action = claim.action_create_paid_order()
         paid = claim.paid_order_id
         self.assertEqual((action['res_id'], paid.state, paid.partner_id), (paid.id, 'draft', order.partner_id))
-        self.assertEqual((paid.line_ids.car_part_id, paid.line_ids.film_category_id), (self.part, self.film))
-        self.assertGreater(paid.line_ids.unit_price, 0)
+        self.assertEqual(paid.warranty_claim_id, claim)
+        self.assertEqual(paid.action_open_warranty_claim()['res_id'], claim.id)
+        self.assertEqual(claim.action_open_paid_order()['res_id'], paid.id)
+        self.assertEqual((paid.vehicle_id, paid.car_size_id), (order.vehicle_id, order.car_size_id))
+        line = paid.line_ids
+        self.assertEqual((line.car_part_id, line.film_category_id, line.service_type_id),
+                         (self.part, self.film, order.line_ids.service_type_id))
+        self.assertEqual(line.technician_ids, self.techs[:1])
+        self.assertGreater(line.unit_price, 0)
+        self.assertIn(claim.name, paid.customer_notes)
         with self.assertRaises(UserError):
             claim.action_create_paid_order()
+        # Nothing covered: the change order closes without re-installation.
+        claim.action_done()
+        self.assertEqual(claim.state, 'done')
+        self.assertEqual(order.warranty_id.line_ids.state, 'active')
+        self.assertFalse(claim.picking_id)
+
+    def test_paid_order_carries_grade_and_item(self):
+        product = self.root['product.product'].create({'name': 'رول مدفوع', 'type': 'product'})
+        self.film.write({'is_effected_in_inventory': True, 'default_product_id': product.id})
+        self.addCleanup(self.film.write, {'is_effected_in_inventory': False})
+        order = self.deliver_order()
+        claim = self.new_claim(order, product_id=product.id, product_qty=1.5)
+        claim.line_ids.write({'decision': 'not_covered', 'reason': 'سوء استخدام'})
+        claim.action_approve()
+        claim.action_create_paid_order()
+        line = claim.paid_order_id.line_ids
+        self.assertEqual((line.film_product_id, line.film_product_qty), (product, 1.5))
+        self.assertEqual(line.film_category_line_id, order.line_ids.film_category_line_id)
 
     def test_decisions_need_a_pending_check(self):
         order = self.deliver_order()

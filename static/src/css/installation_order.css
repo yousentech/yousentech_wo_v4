@@ -502,3 +502,4 @@
     margin: -14px -16px 12px !important; padding: 11px 16px !important;
     background: var(--wo-teal-tint); color: var(--wo-teal-dark); border-bottom: 1px solid var(--wo-line);
 }
+.o_form_view.wof_warranty_form .o_list_renderer .wof_decide_btn { padding: 2px 8px; margin-inline-end: 4px; }

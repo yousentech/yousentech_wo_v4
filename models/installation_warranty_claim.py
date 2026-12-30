@@ -243,7 +243,11 @@ class WofWarrantyClaim(models.Model):
                 raise UserError(_('ينفَّذ أمر التغيير بعد اعتماد القرار.'))
             covered = claim.line_ids.filtered(lambda line: line.decision == 'covered')
             if not covered:
-                raise ValidationError(_('لا توجد سطور مشمولة للتنفيذ.'))
+                # Nothing to redo: the change order is closed with its decisions.
+                claim._wof_internal().write({'state': 'done', 'done_by_id': self.env.uid,
+                                             'done_at': fields.Datetime.now()})
+                claim._message_log(body=_('أُغلق أمر التغيير دون إعادة تركيب: لا سطور مشمولة.'))
+                continue
             for line in covered:
                 if not line.technician_ids:
                     raise ValidationError(_('حدد الفني الذي أعاد تركيب «%s».') % line.warranty_line_id.service_label)
@@ -277,7 +281,13 @@ class WofWarrantyClaim(models.Model):
         return True
 
     def action_create_paid_order(self):
-        """Lines not covered → a new paid installation order, if the customer agrees."""
+        """Lines not covered → a new paid installation order, if the customer agrees.
+
+        Copied from the change order: customer, car and its details, and for
+        each line the service, the film (the chosen replacement, else the
+        original), the part, the original grade, the item and quantity, and
+        the technicians chosen on the line. Prices come from the matrix.
+        """
         self.ensure_one()
         if self.state not in ('approved', 'done'):
             raise UserError(_('يُنشأ أمر التركيب المدفوع بعد اعتماد القرار.'))
@@ -286,23 +296,30 @@ class WofWarrantyClaim(models.Model):
         lines = self.line_ids.filtered(lambda line: line.decision == 'not_covered')
         if not lines:
             raise ValidationError(_('لا توجد سطور غير مشمولة.'))
-        order_line = lines[:1].warranty_line_id.order_line_id
-        order = self.env['wof.installation.order'].create({
+        source = lines[:1].warranty_line_id.order_id
+        vals = {
             'partner_id': self.partner_id.id, 'company_id': self.company_id.id,
             'vehicle_id': self.vehicle_id.id, 'vehicle_plate': self.vehicle_id.plate,
-            'car_size_id': (order_line.order_id.car_size_id or self.vehicle_id.car_size_id).id,
-        })
+            'car_size_id': (source.car_size_id or self.vehicle_id.car_size_id).id,
+            'warranty_claim_id': self.id,
+            'customer_notes': _('من أمر التغيير على الضمان %s (سطور غير مشمولة).') % self.name,
+        }
+        for field in ('vehicle_vin', 'vehicle_manufacturer_id', 'vehicle_model_id', 'vehicle_year_id',
+                      'vehicle_color_id'):
+            value = source[field]
+            if value:
+                vals[field] = value.id if hasattr(value, 'id') else value
+        order = self.env['wof.installation.order'].create(vals)
         for line in lines:
-            warranty_line = line.warranty_line_id
-            self.env['wof.installation.order.line'].create({
-                'order_id': order.id, 'service_type_id': warranty_line.service_type_id.id,
-                'film_category_id': (line.new_film_id or warranty_line.film_category_id).id,
-                'car_part_id': warranty_line.car_part_id.id,
-            })
+            line._wof_add_to_paid_order(order)
         self._wof_internal().write({'paid_order_id': order.id})
         self._message_log(body=_('أُنشئ أمر تركيب مدفوع %s للسطور غير المشمولة.') % order.name)
-        return {'type': 'ir.actions.act_window', 'res_model': 'wof.installation.order', 'res_id': order.id,
-                'view_mode': 'form', 'name': order.name}
+        return self.action_open_paid_order()
+
+    def action_open_paid_order(self):
+        self.ensure_one()
+        return {'type': 'ir.actions.act_window', 'res_model': 'wof.installation.order',
+                'res_id': self.paid_order_id.id, 'view_mode': 'form', 'name': self.paid_order_id.name}
 
     def action_print_inspection(self):
         self.ensure_one()
@@ -521,6 +538,45 @@ class WofWarrantyClaimLine(models.Model):
             raise ValidationError(_('الفيلم «%s» غير مسموح بديلًا لـ «%s». فعّل «السماح بفيلم آخر» في إعدادات الضمان.') % (
                 self.new_film_id.name, self.warranty_line_id.service_label))
 
+    def _wof_add_to_paid_order(self, order):
+        """This not-covered line as a service of the paid order, with its data."""
+        self.ensure_one()
+        warranty_line = self.warranty_line_id
+        film = self.new_film_id or warranty_line.film_category_id
+        original = warranty_line.order_line_id
+        part = warranty_line.car_part_id
+        if part not in film.film_part_line_ids.car_part_id and warranty_line.area_id:
+            part = warranty_line.area_id
+        line = self.env['wof.installation.order.line'].create({
+            'order_id': order.id, 'service_type_id': warranty_line.service_type_id.id,
+            'film_category_id': film.id, 'car_part_id': part.id,
+        })
+        if line.part_line_ids:
+            # A service area: grade, item and technicians on the matching parts.
+            for target in line.part_line_ids:
+                source = original.part_line_ids.filtered(lambda rec: rec.part_id == target.part_id)[:1]
+                values = {}
+                if source.grade_id and film == warranty_line.film_category_id:
+                    values['grade_id'] = source.grade_id.id
+                if target.part_id == warranty_line.car_part_id:
+                    if self.product_id:
+                        values.update(product_id=self.product_id.id, product_qty=self.product_qty)
+                    if self.technician_ids:
+                        values['technician_ids'] = self.technician_ids.ids
+                if values:
+                    line.wof_area_update(target.ids, values)
+            return line
+        values = {}
+        if original.film_category_line_id and film == warranty_line.film_category_id:
+            values['film_category_line_id'] = original.film_category_line_id.id
+        if self.product_id and film.is_effected_in_inventory:
+            values.update(film_product_id=self.product_id.id, film_product_qty=self.product_qty)
+        if self.technician_ids:
+            values['technician_ids'] = self.technician_ids.ids
+        if values:
+            line.wof_line_update(values)
+        return line
+
     def _wof_original_entries(self):
         """Live normal commission entries of the original service for this part."""
         self.ensure_one()
@@ -609,3 +665,15 @@ class WofCommissionClaim(models.Model):
 
     warranty_claim_id = fields.Many2one('wof.warranty.claim', string='أمر تغيير على الضمان', readonly=True,
                                         index=True, ondelete='restrict')
+
+
+class WofOrderWarrantyClaim(models.Model):
+    _inherit = 'wof.installation.order'
+
+    warranty_claim_id = fields.Many2one('wof.warranty.claim', string='من أمر تغيير على الضمان', readonly=True,
+                                        copy=False, index=True, ondelete='set null')
+
+    def action_open_warranty_claim(self):
+        self.ensure_one()
+        return {'type': 'ir.actions.act_window', 'res_model': 'wof.warranty.claim',
+                'res_id': self.warranty_claim_id.id, 'view_mode': 'form', 'name': self.warranty_claim_id.name}
